@@ -63,7 +63,7 @@ export function CreateCruiseForm() {
       </Button>
 
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-smtext-destructive">
           {error}
         </p>
       )}

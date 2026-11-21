@@ -41,7 +41,7 @@ export function ReviewedToggle({ eventId, cruiseId, reviewed }: ReviewedTogglePr
     <div className="space-y-1">
       <label
         className={`flex items-center gap-2 ${
-          shownReviewed ? "text-green-700" : "text-muted-foreground"
+          shownReviewed ? "text-success" : "text-muted-foreground"
         }`}
       >
         <input

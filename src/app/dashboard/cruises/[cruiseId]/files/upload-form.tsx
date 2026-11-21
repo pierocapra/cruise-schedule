@@ -121,8 +121,8 @@ export function UploadForm({ cruiseId }: UploadFormProps) {
       >
         {uploading ? "Uploading…" : "Upload"}
       </button>
-      {message && <p className="text-sm text-green-700">{message}</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {message && <p className="text-sm text-success">{message}</p>}
+      {error && <p className="text-smtext-destructive">{error}</p>}
     </form>
   );
 }

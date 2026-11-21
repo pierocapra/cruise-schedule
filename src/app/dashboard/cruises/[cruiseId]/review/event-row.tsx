@@ -172,7 +172,7 @@ export function EventRow({ event, fileName, cruiseId, warnings }: EventRowProps)
         >
           <span className="font-medium">{fileName}</span> · {event.source_snippet}
           {warnings.map((warning) => (
-            <p key={warning.kind} className="mt-1 text-amber-700">
+            <p key={warning.kind} className="mt-1 text-warning">
               ⚠ {warning.message}
             </p>
           ))}

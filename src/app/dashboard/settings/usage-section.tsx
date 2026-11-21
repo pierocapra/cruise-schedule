@@ -14,7 +14,7 @@ export async function UsageSection() {
 
   if (error) {
     console.error("UsageSection: usage count failed", { error });
-    return <p className="text-sm text-red-600">Could not load your usage.</p>;
+    return <p className="text-sm text-destructive">Could not load your usage.</p>;
   }
 
   const used = count ?? 0;

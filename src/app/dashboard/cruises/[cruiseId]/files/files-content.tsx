@@ -24,12 +24,12 @@ function describeStatus(
   if (needsOcr) {
     return {
       label: "Scanned PDF: no text found, needs OCR",
-      className: "text-amber-700",
+      className: "text-warning",
     };
   }
   return {
     label: `Parsed ${dateFormat.format(new Date(parsedAt))} UTC`,
-    className: "text-green-700",
+    className: "text-success",
   };
 }
 
