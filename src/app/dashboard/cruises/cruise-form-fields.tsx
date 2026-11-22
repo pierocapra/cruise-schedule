@@ -3,6 +3,8 @@ import {
   MAX_ITINERARY_NOTES_CHARS,
   MAX_SHIP_CHARS,
 } from "@/lib/cruises/cruise-form-constants";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 type CruiseFormFieldsProps = {
   values: CruiseFormValues;
@@ -13,46 +15,44 @@ type CruiseFormFieldsProps = {
 export function CruiseFormFields({ values, onChange }: CruiseFormFieldsProps) {
   return (
     <>
-      <input
+      <Input
         type="text"
         value={values.ship}
         onChange={(event) => onChange("ship", event.target.value)}
         maxLength={MAX_SHIP_CHARS}
         placeholder="Ship name"
         aria-label="Ship name"
-        className="block w-full rounded-md border px-3 py-2"
       />
 
       <div className="flex gap-3">
         <label className="flex-1 text-sm">
           Start date
-          <input
+          <Input
             type="date"
             value={values.start_date}
             onChange={(event) => onChange("start_date", event.target.value)}
-            className="mt-1 block w-full rounded-md border px-3 py-2"
+            className="mt-1"
           />
         </label>
 
         <label className="flex-1 text-sm">
           End date
-          <input
+          <Input
             type="date"
             value={values.end_date}
             onChange={(event) => onChange("end_date", event.target.value)}
-            className="mt-1 block w-full rounded-md border px-3 py-2"
+            className="mt-1"
           />
         </label>
       </div>
 
-      <textarea
+      <Textarea
         value={values.itinerary_notes}
         onChange={(event) => onChange("itinerary_notes", event.target.value)}
         maxLength={MAX_ITINERARY_NOTES_CHARS}
         rows={3}
         placeholder="Itinerary notes (optional)"
         aria-label="Itinerary notes"
-        className="block w-full rounded-md border px-3 py-2 text-sm"
       />
     </>
   );
