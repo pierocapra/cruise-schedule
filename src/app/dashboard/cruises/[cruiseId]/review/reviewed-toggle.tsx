@@ -2,6 +2,8 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 
+import { Checkbox } from "@/components/ui/checkbox";
+
 import { setEventReviewed } from "./actions";
 
 type ReviewedToggleProps = {
@@ -17,8 +19,7 @@ export function ReviewedToggle({ eventId, cruiseId, reviewed }: ReviewedTogglePr
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function handleChange(changeEvent: React.ChangeEvent<HTMLInputElement>) {
-    const next = changeEvent.target.checked;
+  function handleCheckedChange(next: boolean) {
     setError(null);
 
     startTransition(async () => {
@@ -44,10 +45,9 @@ export function ReviewedToggle({ eventId, cruiseId, reviewed }: ReviewedTogglePr
           shownReviewed ? "text-success" : "text-muted-foreground"
         }`}
       >
-        <input
-          type="checkbox"
+        <Checkbox
           checked={shownReviewed}
-          onChange={handleChange}
+          onCheckedChange={handleCheckedChange}
           disabled={isPending}
         />
         {shownReviewed ? "Reviewed" : "Pending"}

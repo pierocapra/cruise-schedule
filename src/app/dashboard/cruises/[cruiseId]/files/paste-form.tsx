@@ -10,6 +10,9 @@ import {
 
 import { createTextSource } from "./actions";
 
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
 // Same normalisation the server applies, so the counter matches it.
 function countChars(value: string): number {
   return value.replace(/\r\n?/g, "\n").replace(/\u0000/g, "").trim().length;
@@ -56,17 +59,16 @@ export function PasteForm({ cruiseId }: PasteFormProps) {
     <form onSubmit={handleSubmit} className="space-y-3">
       <h2 className="text-sm font-medium">Or paste text</h2>
 
-      <input
+      <Input
         type="text"
         value={title}
         onChange={(event) => setTitle(event.target.value)}
         maxLength={MAX_TITLE_CHARS}
         placeholder="Title (optional), e.g. Week 12 entertainment schedule"
         aria-label="Title"
-        className="block w-full rounded-md border px-3 py-2"
       />
 
-      <textarea
+      <Textarea
         value={text}
         onChange={(event) => {
           setText(event.target.value);
@@ -75,12 +77,12 @@ export function PasteForm({ cruiseId }: PasteFormProps) {
         rows={8}
         placeholder="Paste the schedule text here"
         aria-label="Schedule text"
-        className="block w-full rounded-md border px-3 py-2 font-mono text-sm"
+        className="min-h-48 font-mono"
       />
 
       <div className="flex items-center justify-between gap-4">
         <p
-          className={`text-xs ${overLimit ? "text-red-600" : "text-muted-foreground"}`}
+          className={`text-xs ${overLimit ? "text-destructive" : "text-muted-foreground"}`}
         >
           {chars.toLocaleString("en-GB")} / {MAX_PASTED_CHARS.toLocaleString("en-GB")}{" "}
           characters

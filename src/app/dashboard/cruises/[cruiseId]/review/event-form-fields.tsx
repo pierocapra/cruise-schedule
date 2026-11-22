@@ -1,3 +1,15 @@
+import { useId } from "react";
+
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { FormValues } from "@/lib/extraction/event-form-values";
 import { labelForEventType } from "@/lib/extraction/event-labels";
 import {
@@ -12,47 +24,54 @@ type EventFormFieldsProps = {
   onChange: <K extends keyof FormValues>(key: K, value: FormValues[K]) => void;
 };
 
-const inputClass =
-  "mt-1 block w-full rounded-md border bg-background px-2 py-1 text-sm";
+// Value/label pairs for the type Select. Base UI uses `items` to show the
+// selected item's label in the trigger instead of its raw value.
+const EVENT_TYPE_ITEMS = EVENT_TYPES.map((type) => ({
+  value: type,
+  label: labelForEventType(type),
+}));
+
+const fieldClass = "mt-1";
 const labelClass = "block text-xs text-muted-foreground";
 
 // The inputs shared by the edit form (EventRow) and the add form.
 export function EventFormFields({ values, onChange }: EventFormFieldsProps) {
+  const typeLabelId = useId();
+
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-4">
         <label className={labelClass}>
           Date
-          <input
+          <Input
             type="date"
             value={values.event_date}
             onChange={(e) => onChange("event_date", e.target.value)}
-            className={inputClass}
+            className={fieldClass}
           />
         </label>
         <label className={labelClass}>
           Start time
-          <input
+          <Input
             type="time"
             value={values.start_time}
             onChange={(e) => onChange("start_time", e.target.value)}
-            className={inputClass}
+            className={fieldClass}
           />
         </label>
         <label className={labelClass}>
           End time
-          <input
+          <Input
             type="time"
             value={values.end_time}
             onChange={(e) => onChange("end_time", e.target.value)}
-            className={inputClass}
+            className={fieldClass}
           />
         </label>
-        <label className="flex items-end gap-2 pb-1 text-sm">
-          <input
-            type="checkbox"
+         <label className="flex items-center gap-2 self-end pb-2 text-sm">
+          <Checkbox
             checked={values.ends_next_day}
-            onChange={(e) => onChange("ends_next_day", e.target.checked)}
+            onCheckedChange={(checked) => onChange("ends_next_day", checked)}
           />
           Ends next day
         </label>
@@ -61,49 +80,59 @@ export function EventFormFields({ values, onChange }: EventFormFieldsProps) {
       <div className="grid gap-3 sm:grid-cols-3">
         <label className={`${labelClass} sm:col-span-2`}>
           Title
-          <input
+          <Input
             type="text"
             value={values.title}
             onChange={(e) => onChange("title", e.target.value)}
             maxLength={MAX_TITLE_CHARS}
-            className={inputClass}
+            className={fieldClass}
           />
         </label>
-        <label className={labelClass}>
-          Type
-          <select
+        <div className={labelClass}>
+          <span id={typeLabelId}>Type</span>
+          <Select
+            items={EVENT_TYPE_ITEMS}
             value={values.type}
-            onChange={(e) => onChange("type", e.target.value)}
-            className={inputClass}
+            onValueChange={(value) => {
+              if (value !== null) onChange("type", value);
+            }}
           >
-            {EVENT_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {labelForEventType(type)}
-              </option>
-            ))}
-          </select>
-        </label>
+            <SelectTrigger
+              aria-labelledby={typeLabelId}
+              className={`${fieldClass} w-full`}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {EVENT_TYPE_ITEMS.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>
           Venue
-          <input
+          <Input
             type="text"
             value={values.venue}
             onChange={(e) => onChange("venue", e.target.value)}
             maxLength={MAX_VENUE_CHARS}
-            className={inputClass}
+            className={fieldClass}
           />
         </label>
         <label className={labelClass}>
           Notes
-          <textarea
+          <Textarea
             value={values.notes}
             onChange={(e) => onChange("notes", e.target.value)}
             maxLength={MAX_NOTES_CHARS}
             rows={2}
-            className={inputClass}
+            className={fieldClass}
           />
         </label>
       </div>

@@ -50,7 +50,7 @@ export async function FilesContent({ cruiseId }: FilesContentProps) {
   .order("created_at", { ascending: false });
 
   if (error) {
-    return <p className="text-red-600">Could not load files: {error.message}</p>;
+    return <p className="text-destructive">Could not load files: {error.message}</p>;
   }
 
   if (!data || data.length === 0) {

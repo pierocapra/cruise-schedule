@@ -77,7 +77,7 @@ export async function ReviewContent({ cruiseId }: ReviewContentProps) {
 
   if (cruiseError) {
     return (
-      <p className="text-red-600">
+      <p className="text-destructive">
         Could not load this cruise: {cruiseError.message}
       </p>
     );
@@ -96,7 +96,7 @@ export async function ReviewContent({ cruiseId }: ReviewContentProps) {
 
   if (sourcesError) {
     return (
-      <p className="text-red-600">
+      <p className="text-destructive">
         Could not load sources: {sourcesError.message}
       </p>
     );
@@ -141,7 +141,7 @@ const realSourceCount = (sources ?? []).length - manualSourceIds.size;
 
     if (eventsError) {
       return (
-        <p className="text-red-600">
+        <p className="text-destructive">
           Could not load events: {eventsError.message}
         </p>
       );

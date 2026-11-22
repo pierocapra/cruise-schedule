@@ -22,7 +22,7 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
     .maybeSingle();
 
   if (error) {
-    return <p className="text-red-600">Could not load this cruise: {error.message}</p>;
+    return <p className="text-destructive">Could not load this cruise: {error.message}</p>;
   }
 
   if (!cruise) {

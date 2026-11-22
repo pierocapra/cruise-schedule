@@ -4,6 +4,9 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+
 const BUCKET = "source-files";
 const MAX_BYTES = 10 * 1024 * 1024; // keep in sync with the bucket's file_size_limit
 
@@ -108,21 +111,16 @@ export function UploadForm({ cruiseId }: UploadFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <input
+      <Input
         ref={inputRef}
         type="file"
         accept=".pdf,.xlsx,.xls,.csv,.txt"
-        className="block w-full rounded-md border px-3 py-2"
       />
-      <button
-        type="submit"
-        disabled={uploading}
-        className="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
-      >
+      <Button type="submit" disabled={uploading}>
         {uploading ? "Uploading…" : "Upload"}
-      </button>
+      </Button>
       {message && <p className="text-sm text-success">{message}</p>}
-      {error && <p className="text-smtext-destructive">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </form>
   );
 }

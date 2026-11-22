@@ -32,7 +32,7 @@ export async function CruisesContent() {
     .order("start_date", { ascending: false });
 
   if (error) {
-    return <p className="text-red-600">Could not load cruises: {error.message}</p>;
+    return <p className="text-destructive">Could not load cruises: {error.message}</p>;
   }
 
   const cruises = data ?? [];
