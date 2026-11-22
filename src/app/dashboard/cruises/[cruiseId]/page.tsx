@@ -29,6 +29,13 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
     notFound();
   }
 
+    // head: true returns only the count, no rows. A failed count just hides
+  // the number; it isn't worth an error on the hub.
+  const { count: crewCount } = await supabase
+    .from("cruise_crew")
+    .select("crew_member_id", { count: "exact", head: true })
+    .eq("cruise_id", cruise.id);
+
   const isArchived = cruise.archived_at !== null;
 
   return (
@@ -46,6 +53,11 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
       <CruiseDetails cruise={cruise} />
 
       <ul className="space-y-1 text-sm">
+        <li>
+          <Link href={`/dashboard/cruises/${cruise.id}/crew`} className="underline">
+            Crew on board{crewCount !== null ? ` (${crewCount})` : ""}
+          </Link>
+        </li>
         <li>
           <Link href={`/dashboard/cruises/${cruise.id}/files`} className="underline">
             Sources
