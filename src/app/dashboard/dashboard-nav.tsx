@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const links = [
   { href: "/dashboard", label: "Home", exact: true },
   { href: "/dashboard/cruises", label: "Cruises", exact: false },
+  { href: "/dashboard/crew", label: "Crew", exact: false },
   { href: "/dashboard/settings", label: "Settings", exact: false },
 ];
 

@@ -94,7 +94,7 @@ export function PasteForm({ cruiseId }: PasteFormProps) {
       </div>
 
       {error && (
-        <p role="alert" className="text-smtext-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}

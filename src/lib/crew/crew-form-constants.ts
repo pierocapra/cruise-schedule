@@ -1,0 +1,6 @@
+export {
+  CREW_GROUPS,
+  MAX_CREW_CONTACT_CHARS,
+  MAX_CREW_NAME_CHARS,
+  MAX_CREW_ROLE_CHARS,
+} from "./crew-schema";
