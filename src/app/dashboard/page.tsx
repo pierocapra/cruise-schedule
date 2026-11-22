@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { requireUser } from "@/lib/auth";
+import { TextLink } from "@/components/links";
 
 async function HomeContent() {
   // Guards the page: redirects to /login when signed out. The layout's user
@@ -12,9 +13,7 @@ async function HomeContent() {
   return (
     <ul className="space-y-1 text-sm">
       <li>
-        <Link href="/dashboard/cruises" className="underline">
-          Cruises
-        </Link>
+        <TextLink href="/dashboard/cruises">Cruises</TextLink>
       </li>
     </ul>
   );

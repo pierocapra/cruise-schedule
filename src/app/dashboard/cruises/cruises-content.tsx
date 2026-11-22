@@ -50,8 +50,8 @@ export async function CruisesContent() {
       ) : (
         <ul className="divide-y rounded-md border">
           {active.map((cruise) => (
-            <li key={cruise.id} className="p-3">
-              <Link href={`/dashboard/cruises/${cruise.id}`} className="block space-y-1">
+            <li key={cruise.id} >
+              <Link href={`/dashboard/cruises/${cruise.id}`} className="block space-y-1 p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                 <p className="font-medium">{cruise.ship ?? "No ship set"}</p>
                 <p className="text-xs text-muted-foreground">
                   {formatRange(cruise.start_date, cruise.end_date)}
@@ -75,9 +75,11 @@ export async function CruisesContent() {
               >
                 <Link
                   href={`/dashboard/cruises/${cruise.id}`}
-                  className="block space-y-1"
+                   className="group block space-y-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <p className="font-medium">{cruise.ship ?? "No ship set"}</p>
+                  <p className="font-medium transition-colors group-hover:text-primary">
+                  {cruise.ship ?? "No ship set"}
+                </p>
                   <p className="text-xs text-muted-foreground">
                     {formatRange(cruise.start_date, cruise.end_date)} · Archived{" "}
                     {dateFormat.format(new Date(cruise.archived_at as string))}

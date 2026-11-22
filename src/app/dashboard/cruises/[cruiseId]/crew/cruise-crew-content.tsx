@@ -1,14 +1,15 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { FormListLayout } from "@/components/form-list-layout";
+import { TextLink } from "@/components/links";
 import { requireUser } from "@/lib/auth";
 import { pickPreviousCruise } from "@/lib/cruises/previous-cruise";
 import { CREW_GROUP_LABELS } from "@/lib/crew/crew-labels";
 import { CREW_GROUPS } from "@/lib/crew/crew-schema";
 
+import { AddAllCrewButton } from "./add-all-crew-button";
 import { CopyCrewForm } from "./copy-crew-form";
 import { OnBoardToggle } from "./on-board-toggle";
-import { AddAllCrewButton } from "./add-all-crew-button";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -72,7 +73,7 @@ export async function CruiseCrewContent({ params }: CruiseCrewContentProps) {
   );
   const activeOnBoardCount = activeCrew.filter((member) => onBoardIds.has(member.id)).length;
 
-    // Archived cruises are left out of the copy list.
+  // Archived cruises are left out of the copy list.
   const otherCruises = cruises.filter(
     (candidate) => candidate.id !== cruiseId && candidate.archived_at === null,
   );
@@ -94,76 +95,83 @@ export async function CruiseCrewContent({ params }: CruiseCrewContentProps) {
           On board: {activeOnBoardCount} of {activeCrew.length} active crew
         </p>
       </div>
-      {activeCrew.length > 0 && (
-        <AddAllCrewButton
-          cruiseId={cruise.id}
-          allOnBoard={activeOnBoardCount === activeCrew.length}
-        />
-      )}
-      {defaultSourceId && (
-        <CopyCrewForm
-          cruiseId={cruise.id}
-          sources={copySources}
-          defaultSourceId={defaultSourceId}
-        />
-      )}
 
-      {activeCrew.length === 0 ? (
-        <p className="text-muted-foreground">
-          No active crew yet. Add people on the{" "}
-          <Link href="/dashboard/crew" className="underline">
-            Crew page
-          </Link>
-          .
-        </p>
-      ) : (
-        CREW_GROUPS.map((group) => {
-          const members = activeCrew.filter((member) => member.crew_group === group);
-          if (members.length === 0) return null;
+      <FormListLayout
+        form={
+          <>
+            {activeCrew.length > 0 && (
+              <AddAllCrewButton
+                cruiseId={cruise.id}
+                allOnBoard={activeOnBoardCount === activeCrew.length}
+              />
+            )}
+            {defaultSourceId && (
+              <CopyCrewForm
+                cruiseId={cruise.id}
+                sources={copySources}
+                defaultSourceId={defaultSourceId}
+              />
+            )}
+          </>
+        }
+        list={
+          <div className="space-y-6">
+            {activeCrew.length === 0 ? (
+              <p className="text-muted-foreground">
+                No active crew yet. Add people on the{" "}
+                <TextLink href="/dashboard/crew">Crew page</TextLink>.
+              </p>
+            ) : (
+              CREW_GROUPS.map((group) => {
+                const members = activeCrew.filter((member) => member.crew_group === group);
+                if (members.length === 0) return null;
 
-          return (
-            <section key={group} className="space-y-2">
-              <h2 className="text-sm font-medium">{CREW_GROUP_LABELS[group]}</h2>
-              <ul className="divide-y rounded-md border">
-                {members.map((member) => (
-                  <li key={member.id} className="p-3">
-                    <OnBoardToggle
-                      cruiseId={cruise.id}
-                      crewMemberId={member.id}
-                      onBoard={onBoardIds.has(member.id)}
-                      name={member.name}
-                      role={member.role}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })
-      )}
+                return (
+                  <section key={group} className="space-y-2">
+                    <h2 className="text-sm font-medium">{CREW_GROUP_LABELS[group]}</h2>
+                    <ul className="divide-y rounded-md border">
+                      {members.map((member) => (
+                        <li key={member.id} className="p-3">
+                          <OnBoardToggle
+                            cruiseId={cruise.id}
+                            crewMemberId={member.id}
+                            onBoard={onBoardIds.has(member.id)}
+                            name={member.name}
+                            role={member.role}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })
+            )}
 
-      {inactiveOnBoard.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-medium">No longer active</h2>
-          <p className="text-xs text-muted-foreground">
-            These people were on board before they were deactivated. Untick to
-            remove them from this cruise.
-          </p>
-          <ul className="divide-y rounded-md border">
-            {inactiveOnBoard.map((member) => (
-              <li key={member.id} className="p-3">
-                <OnBoardToggle
-                  cruiseId={cruise.id}
-                  crewMemberId={member.id}
-                  onBoard
-                  name={member.name}
-                  role={member.role}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+            {inactiveOnBoard.length > 0 && (
+              <section className="space-y-2">
+                <h2 className="text-sm font-medium">No longer active</h2>
+                <p className="text-xs text-muted-foreground">
+                  These people were on board before they were deactivated. Untick to
+                  remove them from this cruise.
+                </p>
+                <ul className="divide-y rounded-md border">
+                  {inactiveOnBoard.map((member) => (
+                    <li key={member.id} className="p-3">
+                      <OnBoardToggle
+                        cruiseId={cruise.id}
+                        crewMemberId={member.id}
+                        onBoard
+                        name={member.name}
+                        role={member.role}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        }
+      />
     </div>
   );
 }

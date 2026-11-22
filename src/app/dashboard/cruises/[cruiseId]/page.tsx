@@ -6,6 +6,11 @@ import { requireUser } from "@/lib/auth";
 
 import { ArchiveToggleButton } from "../archive-toggle-button";
 import { CruiseDetails } from "./cruise-details";
+import { CalendarDays, Check, Download, FileText, Users } from "lucide-react";
+
+import { BackLink } from "@/components/links";
+
+import { HubCard } from "./hub-card";
 
 type CruiseHubPageProps = {
   params: Promise<{ cruiseId: string }>;
@@ -52,25 +57,41 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
 
       <CruiseDetails cruise={cruise} />
 
-      <ul className="space-y-1 text-sm">
-        <li>
-          <Link href={`/dashboard/cruises/${cruise.id}/crew`} className="underline">
-            Crew on board{crewCount !== null ? ` (${crewCount})` : ""}
-          </Link>
-        </li>
-        <li>
-          <Link href={`/dashboard/cruises/${cruise.id}/files`} className="underline">
-            Sources
-          </Link>
-        </li>
-        <li>
-          <Link href={`/dashboard/cruises/${cruise.id}/review`} className="underline">
-            Review events
-          </Link>
-        </li>
-        <li className="text-muted-foreground">Schedule (coming soon)</li>
-        <li className="text-muted-foreground">Outputs (coming soon)</li>
-      </ul>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <HubCard
+          title="Sources"
+          description="Upload or paste the entertainment schedule"
+          icon={FileText}
+          tone="primary"
+          href={`/dashboard/cruises/${cruise.id}/files`}
+        />
+        <HubCard
+          title="Review"
+          description="Check and approve the extracted events"
+          icon={Check}
+          tone="warning"
+          href={`/dashboard/cruises/${cruise.id}/review`}
+        />
+        <HubCard
+          title="Crew on board"
+          description={crewCount !== null ? `${crewCount} on board` : "Who is on this cruise"}
+          icon={Users}
+          tone="primary"
+          href={`/dashboard/cruises/${cruise.id}/crew`}
+        />
+        <HubCard
+          title="Schedule"
+          description="Draft and accept crew calls"
+          icon={CalendarDays}
+          tone="muted"
+        />
+        <HubCard
+          title="Outputs"
+          description="Exports and per-person schedules"
+          icon={Download}
+          tone="success"
+        />
+      </div>
 
       {!isArchived && (
         <ArchiveToggleButton cruiseId={cruise.id} archived={false} />
@@ -81,10 +102,8 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
 
 export default function CruiseHubPage({ params }: CruiseHubPageProps) {
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-6">
-      <Link href="/dashboard/cruises" className="text-sm underline">
-        ← All cruises
-      </Link>
+    <main className="mx-auto max-w-5xl space-y-6 p-6">
+      <BackLink href="/dashboard/cruises">All cruises</BackLink>
       <Suspense fallback={<p>Loading cruise…</p>}>
         <CruiseHubContent params={params} />
       </Suspense>

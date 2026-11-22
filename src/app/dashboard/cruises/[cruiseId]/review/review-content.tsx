@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MANUAL_FILE_TYPE } from "@/lib/extraction/manual-source";
+import { BackLink, TextLink } from "@/components/links";
 
 import {
   Table,
@@ -167,9 +168,7 @@ const realSourceCount = (sources ?? []).length - manualSourceIds.size;
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <Link href={cruisePath} className="text-sm underline">
-          ← {cruise.ship ?? "No ship set"}
-        </Link>
+       <BackLink href={cruisePath}>Back to cruise</BackLink>
         <h1 className="text-xl font-semibold">Review events</h1>
         <p className="text-sm text-muted-foreground">
           {formatRangeDate(cruise.start_date)} – {formatRangeDate(cruise.end_date)} ·{" "}
@@ -191,17 +190,12 @@ const realSourceCount = (sources ?? []).length - manualSourceIds.size;
       {fileNames.size === 0 ? (
         <p className="text-muted-foreground">
           This cruise has no sources yet.{" "}
-          <Link href={`${cruisePath}/files`} className="underline">
-            Add one in Sources
-          </Link>
-          .
+          <TextLink href={`${cruisePath}/files`}>Add one in Sources</TextLink>
         </p>
       ) : events.length === 0 ? (
         <p className="text-muted-foreground">
           No events yet. Run Extract on a source in{" "}
-          <Link href={`${cruisePath}/files`} className="underline">
-            Sources
-          </Link>
+          <TextLink href={`${cruisePath}/files`}>Sources</TextLink>
           , or add one manually above.
         </p>
       ) : (
