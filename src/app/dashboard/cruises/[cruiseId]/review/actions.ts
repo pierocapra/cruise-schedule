@@ -70,6 +70,21 @@ export async function updateEvent(
     return prepared;
   }
 
+    // Decision 6: editing an event sets its assignments back to draft, so
+  // anything already accepted has to be accepted again. Runs before the
+  // event update: if this fails nothing has changed; if the event update
+  // fails afterwards, the only effect is drafts that need accepting again.
+  const { error: resetError } = await supabase
+    .from("assignments")
+    .update({ status: "draft" })
+    .eq("event_id", existing.id)
+    .eq("status", "accepted");
+
+  if (resetError) {
+    console.error("updateEvent: assignment reset failed", { eventId, resetError });
+    return { ok: false, message: "Could not save this event. Please try again." };
+  }
+  
   // Any edit resets reviewed: a changed row has to be looked at again.
   const { data: updated, error: updateError } = await supabase
     .from("extracted_events")
@@ -104,6 +119,11 @@ export type DeleteEventResult =
   | { ok: true }
   | { ok: false; message: string };
 
+function assignedEventMessage(count: number): string {
+  const people = count === 1 ? "1 person is" : `${count} people are`;
+  return `${people} assigned to this event. Remove the assignments before deleting it.`;
+}
+
 export async function deleteEvent(
   eventId: string,
   cruiseId: string,
@@ -124,11 +144,31 @@ export async function deleteEvent(
       message: "Your session has expired. Please sign in again.",
     };
   }
+  // Decision 6: an event with assignments can't be deleted. The FK enforces
+  // this too (23503); the count is here to give a clear message.
+  const { count, error: countError } = await supabase
+    .from("assignments")
+    .select("id", { count: "exact", head: true })
+    .eq("event_id", eventId);
+
+  if (countError) {
+    console.error("deleteEvent: assignment count failed", { eventId, countError });
+    return { ok: false, message: "Could not delete this event. Please try again." };
+  }
+
+  if (count && count > 0) {
+    return { ok: false, message: assignedEventMessage(count) };
+  }
 
   const { error: deleteError } = await supabase
     .from("extracted_events")
     .delete()
     .eq("id", eventId);
+
+  // 23503 = foreign_key_violation: an assignment was added after the count.
+  if (deleteError?.code === "23503") {
+    return { ok: false, message: assignedEventMessage(1) };
+  }
 
   if (deleteError) {
     console.error("deleteEvent: delete failed", { eventId, deleteError });
@@ -142,6 +182,7 @@ export async function deleteEvent(
   // whether a file still has events, so it needs refreshing too.
   revalidatePath(`/dashboard/cruises/${cruiseId}/files`);
   return { ok: true };
+ 
 }
 
 type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];

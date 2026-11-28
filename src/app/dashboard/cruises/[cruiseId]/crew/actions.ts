@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/lib/auth";
 
+import { checkDayOff } from "@/lib/crew/day-off";
+import { isRealIsoDate } from "@/lib/dates";
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -83,8 +86,62 @@ export async function setOnBoard(
     };
   }
 
-  if (!onBoard) {
+    if (!onBoard) {
+    // Option C: this person's assignments on THIS cruise. Assignments reach
+    // the cruise through event -> source file, so the filter joins through
+    // both FKs (!inner drops assignments on other cruises).
+    const { data: assignments, error: assignmentsError } = await supabase
+      .from("assignments")
+      .select("id, status, extracted_events!inner(source_files!inner(cruise_id))")
+      .eq("crew_member_id", crewMemberId)
+      .eq("extracted_events.source_files.cruise_id", cruiseId);
+
+    if (assignmentsError) {
+      console.error("setOnBoard: assignment lookup failed", {
+        cruiseId,
+        crewMemberId,
+        assignmentsError,
+      });
+      return { ok: false, message: "Could not update the crew. Please try again." };
+    }
+
+    const rows = assignments ?? [];
+    const acceptedCount = rows.filter((row) => row.status === "accepted").length;
+
+    // Accepted work is never removed by unticking.
+    if (acceptedCount > 0) {
+      const what =
+        acceptedCount === 1
+          ? "1 accepted assignment"
+          : `${acceptedCount} accepted assignments`;
+      return {
+        ok: false,
+        message: `This person has ${what} on this cruise. Remove them before taking this person off the cruise.`,
+      };
+    }
+
+    // Drafts go: they are cheap to redo. The status filter again means a
+    // draft accepted since the read above is left alone.
+    const draftIds = rows.map((row) => row.id);
+    if (draftIds.length > 0) {
+      const { error: draftDeleteError } = await supabase
+        .from("assignments")
+        .delete()
+        .in("id", draftIds)
+        .eq("status", "draft");
+
+      if (draftDeleteError) {
+        console.error("setOnBoard: draft delete failed", {
+          cruiseId,
+          crewMemberId,
+          draftDeleteError,
+        });
+        return { ok: false, message: "Could not update the crew. Please try again." };
+      }
+    }
+
     // Deleting a row that isn't there is not an error: the end state holds.
+    // Their days off go with it (crew_days_off cascades from cruise_crew).
     const { error } = await supabase
       .from("cruise_crew")
       .delete()
@@ -297,4 +354,121 @@ export async function addAllActiveCrew(cruiseId: string): Promise<AddAllCrewResu
 
   revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
   return { ok: true, added: insertResult.added };
+}
+
+export type DayOffResult =
+  | { ok: true }
+  | { ok: false; message: string };
+
+/**
+ * Marks a full day off for one person on this cruise. The day must fall
+ * within the cruise dates, and the person must be on board (the composite
+ * FK to cruise_crew enforces that). Adding an existing day off is a no-op.
+ */
+export async function addDayOff(
+  cruiseId: string,
+  crewMemberId: string,
+  day: string,
+): Promise<DayOffResult> {
+  if (!isUuid(cruiseId) || !isUuid(crewMemberId)) {
+    return { ok: false, message: "Invalid request." };
+  }
+
+  const { supabase } = await requireUser();
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return {
+      ok: false,
+      message: "Your session has expired. Please sign in again.",
+    };
+  }
+
+  // The cruise's dates: the one rule the database doesn't check.
+  // RLS hides other accounts' cruises, so "not found" covers them too.
+  const { data: cruise, error: cruiseError } = await supabase
+    .from("cruises")
+    .select("start_date, end_date")
+    .eq("id", cruiseId)
+    .maybeSingle();
+
+  if (cruiseError) {
+    console.error("addDayOff: cruise lookup failed", { cruiseId, cruiseError });
+    return { ok: false, message: "Could not save the day off. Please try again." };
+  }
+
+  if (!cruise) {
+    return { ok: false, message: "That cruise could not be found." };
+  }
+
+  const check = checkDayOff(day, cruise);
+  if (!check.ok) {
+    return check;
+  }
+
+  // user_id defaults to auth.uid(); RLS and the composite FK check it.
+  const { error: insertError } = await supabase
+    .from("crew_days_off")
+    .insert({ cruise_id: cruiseId, crew_member_id: crewMemberId, day: check.day });
+
+  if (insertError && insertError.code !== UNIQUE_VIOLATION) {
+    if (insertError.code === FOREIGN_KEY_VIOLATION) {
+      return {
+        ok: false,
+        message: "Only crew on board this cruise can have days off.",
+      };
+    }
+
+    console.error("addDayOff: insert failed", {
+      cruiseId,
+      crewMemberId,
+      day: check.day,
+      insertError,
+    });
+    return { ok: false, message: "Could not save the day off. Please try again." };
+  }
+
+  revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
+  return { ok: true };
+}
+
+/** Removes one day off. Removing a day that isn't there is not an error. */
+export async function removeDayOff(
+  cruiseId: string,
+  crewMemberId: string,
+  day: string,
+): Promise<DayOffResult> {
+  if (
+    !isUuid(cruiseId) ||
+    !isUuid(crewMemberId) ||
+    typeof day !== "string" ||
+    !isRealIsoDate(day)
+  ) {
+    return { ok: false, message: "Invalid request." };
+  }
+
+  const { supabase } = await requireUser();
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return {
+      ok: false,
+      message: "Your session has expired. Please sign in again.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("crew_days_off")
+    .delete()
+    .eq("cruise_id", cruiseId)
+    .eq("crew_member_id", crewMemberId)
+    .eq("day", day);
+
+  if (error) {
+    console.error("removeDayOff: delete failed", { cruiseId, crewMemberId, day, error });
+    return { ok: false, message: "Could not remove the day off. Please try again." };
+  }
+
+  revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
+  return { ok: true };
 }

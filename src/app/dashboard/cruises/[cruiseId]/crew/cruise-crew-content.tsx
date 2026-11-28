@@ -11,6 +11,9 @@ import { AddAllCrewButton } from "./add-all-crew-button";
 import { CopyCrewForm } from "./copy-crew-form";
 import { OnBoardToggle } from "./on-board-toggle";
 
+import { groupDaysOffByMember } from "@/lib/crew/day-off";
+import { DaysOff } from "./days-off";
+
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -40,8 +43,8 @@ export async function CruiseCrewContent({ params }: CruiseCrewContentProps) {
   const { cruiseId } = await params;
   const { supabase } = await requireUser();
 
-  // Three independent reads, run in parallel.
-  const [cruisesResult, crewResult, onBoardResult] = await Promise.all([
+  // Four independent reads, run in parallel.
+  const [cruisesResult, crewResult, onBoardResult, daysOffResult] = await Promise.all([
     supabase
       .from("cruises")
       .select("id, ship, start_date, end_date, archived_at")
@@ -51,6 +54,7 @@ export async function CruiseCrewContent({ params }: CruiseCrewContentProps) {
       .select("id, name, crew_group, role, deactivated_at")
       .order("name"),
     supabase.from("cruise_crew").select("crew_member_id").eq("cruise_id", cruiseId),
+    supabase.from("crew_days_off").select("crew_member_id, day").eq("cruise_id", cruiseId),
   ]);
 
   const loadError = cruisesResult.error ?? crewResult.error ?? onBoardResult.error;
@@ -65,6 +69,7 @@ export async function CruiseCrewContent({ params }: CruiseCrewContentProps) {
   }
 
   const onBoardIds = new Set((onBoardResult.data ?? []).map((row) => row.crew_member_id));
+  const daysOffByMember = groupDaysOffByMember(daysOffResult.data ?? []);
   const crew = crewResult.data ?? [];
   const activeCrew = crew.filter((member) => member.deactivated_at === null);
   // Added while active, deactivated since: still on board until removed.
@@ -131,7 +136,7 @@ export async function CruiseCrewContent({ params }: CruiseCrewContentProps) {
                     <h2 className="text-sm font-medium">{CREW_GROUP_LABELS[group]}</h2>
                     <ul className="divide-y rounded-md border">
                       {members.map((member) => (
-                        <li key={member.id} className="p-3">
+                                                <li key={member.id} className="space-y-2 p-3">
                           <OnBoardToggle
                             cruiseId={cruise.id}
                             crewMemberId={member.id}
@@ -139,6 +144,16 @@ export async function CruiseCrewContent({ params }: CruiseCrewContentProps) {
                             name={member.name}
                             role={member.role}
                           />
+                          {onBoardIds.has(member.id) && (
+                            <DaysOff
+                              cruiseId={cruise.id}
+                              crewMemberId={member.id}
+                              name={member.name}
+                              days={daysOffByMember.get(member.id) ?? []}
+                              startDate={cruise.start_date}
+                              endDate={cruise.end_date}
+                            />
+                          )}
                         </li>
                       ))}
                     </ul>

@@ -519,11 +519,39 @@ export async function deleteFileEvents(
     };
   }
 
+    // Decision 6: events with assignments can't be deleted. Assignments reach
+  // the file through their event, so the count joins through the FK
+  // (!inner keeps only assignments whose event matches the filter).
+  const { count: assignmentCount, error: countError } = await supabase
+    .from("assignments")
+    .select("id, extracted_events!inner(source_file_id)", {
+      count: "exact",
+      head: true,
+    })
+    .eq("extracted_events.source_file_id", sourceFileId);
+
+  if (countError) {
+    console.error("deleteFileEvents: assignment count failed", {
+      sourceFileId,
+      countError,
+    });
+    return { ok: false, message: "Could not delete these events. Please try again." };
+  }
+
+  if (assignmentCount !== null && assignmentCount > 0) {
+    return { ok: false, message: blockedByAssignmentsMessage(assignmentCount) };
+  }
+
   const { data: deleted, error: deleteError } = await supabase
     .from("extracted_events")
     .delete()
     .eq("source_file_id", sourceFileId)
     .select("id");
+
+  // 23503 = foreign_key_violation: assignments appeared after the count.
+  if (deleteError?.code === "23503") {
+    return { ok: false, message: blockedByAssignmentsMessage(null) };
+  }
 
   if (deleteError) {
     console.error("deleteFileEvents: delete failed", { sourceFileId, deleteError });
@@ -532,4 +560,15 @@ export async function deleteFileEvents(
 
   revalidatePath(filesPath(cruiseId));
   return { ok: true, deleted: deleted?.length ?? 0 };
+}
+
+function blockedByAssignmentsMessage(count: number | null): string {
+  const subject =
+    count === null
+      ? "Some of these events now have crew assigned"
+      : count === 1
+        ? "1 crew assignment uses an event from this file"
+        : `${count} crew assignments use events from this file`;
+
+  return `${subject}. Remove the assignments before deleting the events.`;
 }
