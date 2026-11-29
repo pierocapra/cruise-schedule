@@ -1,10 +1,9 @@
-// Everything an <input> holds is a string, so form state is all strings;
-// toCruiseInput converts it to what cruiseSchema and the actions expect.
 export type CruiseFormValues = {
   ship: string;
   start_date: string;
   end_date: string;
   itinerary_notes: string;
+  scheduling_notes: string;
 };
 
 export type CruiseFormInput = {
@@ -12,6 +11,7 @@ export type CruiseFormInput = {
   start_date: string;
   end_date: string;
   itinerary_notes: string | null;
+  scheduling_notes: string | null;
 };
 
 export const emptyCruiseFormValues: CruiseFormValues = {
@@ -19,6 +19,7 @@ export const emptyCruiseFormValues: CruiseFormValues = {
   start_date: "",
   end_date: "",
   itinerary_notes: "",
+  scheduling_notes: "",
 };
 
 export function toCruiseFormValues(cruise: {
@@ -26,12 +27,14 @@ export function toCruiseFormValues(cruise: {
   start_date: string;
   end_date: string;
   itinerary_notes: string | null;
+  scheduling_notes: string | null;
 }): CruiseFormValues {
   return {
     ship: cruise.ship ?? "",
     start_date: cruise.start_date,
     end_date: cruise.end_date,
     itinerary_notes: cruise.itinerary_notes ?? "",
+    scheduling_notes: cruise.scheduling_notes ?? "",
   };
 }
 
@@ -43,5 +46,7 @@ export function toCruiseInput(values: CruiseFormValues): CruiseFormInput {
     // An empty textarea is "", but the schema wants null for "no notes".
     itinerary_notes:
       values.itinerary_notes.trim() === "" ? null : values.itinerary_notes,
+    scheduling_notes:
+      values.scheduling_notes.trim() === "" ? null : values.scheduling_notes,
   };
 }

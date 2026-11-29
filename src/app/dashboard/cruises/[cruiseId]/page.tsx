@@ -22,7 +22,7 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
 
   const { data: cruise, error } = await supabase
     .from("cruises")
-    .select("id, ship, start_date, end_date, itinerary_notes, archived_at")
+    .select("id, ship, start_date, end_date, itinerary_notes, scheduling_notes, archived_at")
     .eq("id", cruiseId)
     .maybeSingle();
 

@@ -13,6 +13,7 @@ export type CreateCruiseInput = {
   start_date: string;
   end_date: string;
   itinerary_notes: string | null;
+  scheduling_notes: string | null;
 };
 
 export type CreateCruiseResult =
@@ -50,6 +51,7 @@ export async function createCruise(
       start_date: cruise.start_date,
       end_date: cruise.end_date,
       itinerary_notes: cruise.itinerary_notes,
+      scheduling_notes: cruise.scheduling_notes,  
     })
     .select("id")
     .single();
@@ -101,6 +103,7 @@ export async function updateCruise(
       start_date: cruise.start_date,
       end_date: cruise.end_date,
       itinerary_notes: cruise.itinerary_notes,
+      scheduling_notes: cruise.scheduling_notes,
     })
     .eq("id", cruiseId)
     .select("id");

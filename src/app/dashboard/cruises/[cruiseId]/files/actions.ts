@@ -8,7 +8,6 @@ import { parseSource } from "@/lib/ingest/parse-source";
 import { preparePastedText } from "@/lib/ingest/prepare-pasted-text";
 import { extractEvents } from "@/lib/extraction/extract-events";
 import { createGeminiClientFromEnv } from "@/lib/extraction/gemini-client";
-import { DEPARTMENT_NAMES } from "@/lib/extraction/department-names";
 import {
   MAX_DAILY_EXTRACTIONS,
   extractionWindowStart,
@@ -21,9 +20,84 @@ function filesPath(cruiseId: string): string {
   return `/dashboard/cruises/${cruiseId}/files`;
 }
 
+type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
+
 export type ParseSourceFileResult =
   | { ok: true; needsOcr: boolean; warnings: string[]; characters: number }
   | { ok: false; message: string };
+
+type ParseAndSaveResult =
+  | { ok: true; text: string | null; needsOcr: boolean; warnings: string[]; characters: number }
+  | { ok: false; message: string };
+
+// Download, parse and save one uploaded file's text. Shared by the Parse
+// button (until it is removed) and by Extract, which parses on demand.
+// The caller has loaded the row through RLS and checked storage_path.
+async function parseAndSaveSource(
+  supabase: Supabase,
+  row: { id: string; file_name: string; storage_path: string },
+  logLabel: string,
+): Promise<ParseAndSaveResult> {
+  // Download the object as the signed-in user (Storage RLS applies).
+  const { data: blob, error: downloadError } = await supabase.storage
+    .from("source-files")
+    .download(row.storage_path);
+
+  if (downloadError || !blob) {
+    console.error(`${logLabel}: download failed`, { sourceFileId: row.id, downloadError });
+    return {
+      ok: false,
+      message: "Could not download this file from storage. Please try again.",
+    };
+  }
+
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+
+  // Both expected error classes are mapped to friendly messages; the
+  // technical cause goes to the server log only.
+  let parsed: Awaited<ReturnType<typeof parseSource>>;
+  try {
+    parsed = await parseSource(bytes, row.file_name);
+  } catch (error) {
+    console.error(`${logLabel}: parse failed`, {
+      sourceFileId: row.id,
+      error,
+      cause: error instanceof Error ? error.cause : undefined,
+    });
+    return { ok: false, message: describeParseError(error) };
+  }
+
+  // A scanned PDF has empty text: store null, not "".
+  const text = parsed.text.trim() !== "" ? parsed.text : null;
+
+  const { data: updated, error: updateError } = await supabase
+    .from("source_files")
+    .update({
+      raw_text: text,
+      parse_warnings: parsed.warnings,
+      needs_ocr: parsed.needsOcr,
+      parsed_at: new Date().toISOString(),
+    })
+    .eq("id", row.id)
+    .select("id");
+
+  if (updateError) {
+    console.error(`${logLabel}: update failed`, { sourceFileId: row.id, updateError });
+    return { ok: false, message: "Could not save the file's text. Please try again." };
+  }
+  if (!updated || updated.length === 0) {
+    // RLS hides rows silently: an update that matches nothing is not an error.
+    return { ok: false, message: "File not found." };
+  }
+
+  return {
+    ok: true,
+    text,
+    needsOcr: parsed.needsOcr,
+    warnings: parsed.warnings,
+    characters: parsed.text.length,
+  };
+}
 
 export async function parseSourceFile(
   sourceFileId: string,
@@ -71,68 +145,23 @@ export async function parseSourceFile(
     };
   }
 
-  // 4. Download the object as the signed-in user (Storage RLS applies).
-  const { data: blob, error: downloadError } = await supabase.storage
-    .from("source-files")
-    .download(row.storage_path);
-
-  if (downloadError || !blob) {
-    console.error("parseSourceFile: download failed", {
-      sourceFileId,
-      downloadError,
-    });
-    return {
-      ok: false,
-      message: "Could not download this file from storage. Please try again.",
-    };
-  }
-
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-
-  // 5. Parse. Both expected error classes are mapped to friendly messages;
-  //    the technical cause goes to the server log only.
-  let parsed: Awaited<ReturnType<typeof parseSource>>;
-  try {
-    parsed = await parseSource(bytes, row.file_name);
-  } catch (error) {
-    console.error("parseSourceFile: parse failed", {
-      sourceFileId,
-      error,
-      cause: error instanceof Error ? error.cause : undefined,
-    });
-    return { ok: false, message: describeParseError(error) };
-  }
-
-  // 6. Save. A scanned PDF has empty text: store null, not "".
-  const hasText = parsed.text.trim() !== "";
-
-  const { data: updated, error: updateError } = await supabase
-    .from("source_files")
-    .update({
-      raw_text: hasText ? parsed.text : null,
-      parse_warnings: parsed.warnings,
-      needs_ocr: parsed.needsOcr,
-      parsed_at: new Date().toISOString(),
-    })
-    .eq("id", row.id)
-    .select("id");
-
-  if (updateError) {
-    console.error("parseSourceFile: update failed", { sourceFileId, updateError });
-    return { ok: false, message: "Could not save the parsed text. Please try again." };
-  }
-  if (!updated || updated.length === 0) {
-    // RLS hides rows silently: an update that matches nothing is not an error.
-    return { ok: false, message: "File not found." };
+    // 4–6. Download, parse and save.
+  const result = await parseAndSaveSource(
+    supabase,
+    { id: row.id, file_name: row.file_name, storage_path: row.storage_path },
+    "parseSourceFile",
+  );
+  if (!result.ok) {
+    return result;
   }
 
   revalidatePath(filesPath(cruiseId));
 
   return {
     ok: true,
-    needsOcr: parsed.needsOcr,
-    warnings: parsed.warnings,
-    characters: parsed.text.length,
+    needsOcr: result.needsOcr,
+    warnings: result.warnings,
+    characters: result.characters,
   };
 }
 
@@ -310,8 +339,16 @@ function blockedByEventsMessage(count: number | null): string {
 
 export type ExtractSourceEventsResult =
   | { ok: true; kept: number; rejected: number }
-  | { ok: false; message: string };
+  // needsDepartmentNames: the button shows a link to Settings.
+  | { ok: false; message: string; needsDepartmentNames?: boolean };
 
+const SCANNED_PDF_MESSAGE =
+  "This PDF looks like a scanned image, so its text can't be read. Try a spreadsheet version, or copy the text and use Paste text instead.";
+
+/**
+ * Extract events: one click for the manager. Parses an uploaded file first
+ * if needed, then asks the AI for this account's departments' events.
+ */
 export async function extractSourceEvents(
   sourceFileId: string,
   cruiseId: string,
@@ -335,7 +372,7 @@ export async function extractSourceEvents(
 
   const { data: source, error: loadError } = await supabase
     .from("source_files")
-    .select("id, raw_text, parsed_at")
+    .select("id, file_name, storage_path, raw_text, parsed_at, needs_ocr")
     .eq("id", sourceFileId)
     .maybeSingle();
 
@@ -348,10 +385,7 @@ export async function extractSourceEvents(
     return { ok: false, message: "That file could not be found." };
   }
 
-  if (!source.parsed_at || !source.raw_text) {
-    return { ok: false, message: "This file has not been parsed yet." };
-  }
-
+  // 1. Already extracted: re-extraction is blocked until its events are deleted.
   const { count: existingEventCount, error: countError } = await supabase
     .from("extracted_events")
     .select("id", { count: "exact", head: true })
@@ -373,6 +407,62 @@ export async function extractSourceEvents(
     };
   }
 
+  // 2. The account's department names: without them the AI can't tell which
+  //    rows are this department's.
+  const { data: nameRows, error: namesError } = await supabase
+    .from("department_names")
+    .select("name")
+    .order("created_at");
+
+  if (namesError) {
+    console.error("extractSourceEvents: department names failed", { namesError });
+    return { ok: false, message: "Could not load your department names. Please try again." };
+  }
+
+  const departmentNames = (nameRows ?? []).map((row) => row.name);
+  if (departmentNames.length === 0) {
+    return {
+      ok: false,
+      message: "Add your department names in Settings before extracting.",
+      needsDepartmentNames: true,
+    };
+  }
+
+  // 3. The file's text: parse it now if this upload hasn't been read yet.
+  //    Pasted text is stored already parsed.
+  let rawText = source.raw_text;
+  let needsOcr = source.needs_ocr;
+
+  if (!source.parsed_at) {
+    if (!source.storage_path) {
+      return { ok: false, message: "This item has no text to extract events from." };
+    }
+
+    const parsed = await parseAndSaveSource(
+      supabase,
+      { id: source.id, file_name: source.file_name, storage_path: source.storage_path },
+      "extractSourceEvents",
+    );
+    if (!parsed.ok) {
+      return parsed;
+    }
+
+    // The file is now read either way, so its status on the page changes.
+    revalidatePath(filesPath(cruiseId));
+    rawText = parsed.text;
+    needsOcr = parsed.needsOcr;
+  }
+
+  if (needsOcr) {
+    return { ok: false, message: SCANNED_PDF_MESSAGE };
+  }
+
+  if (!rawText) {
+    return { ok: false, message: "No text was found in this file." };
+  }
+
+  // 4. The daily AI limit: checked only now, so a file that can't be read
+  //    never uses up an extraction.
   const since = extractionWindowStart();
   const { count: recentCallCount, error: recentCallError } = await supabase
     .from("ai_extraction_calls")
@@ -406,8 +496,8 @@ export async function extractSourceEvents(
 
   const client = createGeminiClientFromEnv();
   const result = await extractEvents({
-    rawText: source.raw_text,
-    departmentNames: DEPARTMENT_NAMES,
+    rawText,
+    departmentNames,
     client,
   });
 

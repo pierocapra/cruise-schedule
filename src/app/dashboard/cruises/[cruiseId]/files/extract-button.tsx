@@ -2,30 +2,43 @@
 
 import { useState, useTransition } from "react";
 
+import { TextLink } from "@/components/links";
 import { Button } from "@/components/ui/button";
 
-import { extractSourceEvents, type ExtractSourceEventsResult } from "./actions";
+import { extractSourceEvents } from "./actions";
+import { Loader2, Sparkles } from "lucide-react";
 
 type ExtractButtonProps = {
   sourceFileId: string;
   cruiseId: string;
 };
 
+type ExtractError = { message: string; needsDepartmentNames: boolean };
+
 export function ExtractButton({ sourceFileId, cruiseId }: ExtractButtonProps) {
   const [isPending, startTransition] = useTransition();
-  const [result, setResult] = useState<ExtractSourceEventsResult | null>(null);
+  // Only failures are shown here. On success the page refreshes and the
+  // file's status line reports the result (this button is replaced).
+  const [error, setError] = useState<ExtractError | null>(null);
 
   function handleClick() {
-    setResult(null);
+    setError(null);
 
     startTransition(async () => {
       try {
-        setResult(await extractSourceEvents(sourceFileId, cruiseId));
-      } catch (error) {
-        console.error("ExtractButton: action call failed", error);
-        setResult({
-          ok: false,
+        const result = await extractSourceEvents(sourceFileId, cruiseId);
+
+        if (!result.ok) {
+          setError({
+            message: result.message,
+            needsDepartmentNames: result.needsDepartmentNames ?? false,
+          });
+        }
+      } catch (err) {
+        console.error("ExtractButton: action call failed", err);
+        setError({
           message: "Could not reach the server. Check your connection and try again.",
+          needsDepartmentNames: false,
         });
       }
     });
@@ -33,28 +46,30 @@ export function ExtractButton({ sourceFileId, cruiseId }: ExtractButtonProps) {
 
   return (
     <div className="space-y-2">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={handleClick}
-        disabled={isPending}
-      >
-        {isPending ? "Extracting…" : "Extract"}
+        <Button type="button" size="sm" onClick={handleClick} disabled={isPending}>
+        {isPending ? (
+          <>
+            <Loader2 className="animate-spin" aria-hidden="true" />
+            Extracting…
+          </>
+        ) : (
+          <>
+            <Sparkles aria-hidden="true" />
+            Extract with AI
+          </>
+        )}
       </Button>
 
-      {result && !result.ok && (
+      {error && (
         <p role="alert" className="text-sm text-destructive">
-          {result.message}
-        </p>
-      )}
-
-      {result?.ok && (
-        <p className="text-sm" role="status">
-          Extracted {result.kept} event{result.kept === 1 ? "" : "s"}
-          {result.rejected > 0 &&
-            ` (${result.rejected} rejected — check the AI's response)`}
-          .
+          {error.needsDepartmentNames ? (
+            <>
+              Add your department names in{" "}
+              <TextLink href="/dashboard/settings">Settings</TextLink> before extracting.
+            </>
+          ) : (
+            error.message
+          )}
         </p>
       )}
     </div>

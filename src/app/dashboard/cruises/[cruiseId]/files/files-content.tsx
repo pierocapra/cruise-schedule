@@ -1,10 +1,10 @@
+import { TextLink } from "@/components/links";
 import { requireUser } from "@/lib/auth";
+import { MANUAL_FILE_TYPE } from "@/lib/extraction/manual-source";
 
-import { ParseButton } from "./parse-button";
 import { DeleteButton } from "./delete-button";
 import { DeleteEventsButton } from "./delete-events-button";
 import { ExtractButton } from "./extract-button";
-import { MANUAL_FILE_TYPE } from "@/lib/extraction/manual-source";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -12,25 +12,53 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-type ParseStatus = { label: string; className: string };
+// One status per file, in the manager's terms: what has happened, or what
+// is needed next. canExtract decides whether the Extract button appears.
+type FileStatus =
+  | { kind: "extracted"; eventCount: number; cruiseId: string }
+  | { kind: "unreadable" }
+  | { kind: "needs_department_names" }
+  | { kind: "ready" };
 
-function describeStatus(
-  parsedAt: string | null,
+function fileStatus(
+  eventCount: number,
   needsOcr: boolean,
-): ParseStatus {
-  if (!parsedAt) {
-    return { label: "Not parsed", className: "text-muted-foreground" };
+  hasDepartmentNames: boolean,
+  cruiseId: string,
+): FileStatus {
+  if (eventCount > 0) return { kind: "extracted", eventCount, cruiseId };
+  if (needsOcr) return { kind: "unreadable" };
+  if (!hasDepartmentNames) return { kind: "needs_department_names" };
+  return { kind: "ready" };
+}
+
+function StatusLine({ status }: { status: FileStatus }) {
+  switch (status.kind) {
+    case "extracted":
+      return (
+        <p className="text-xs text-success">
+          Extracted: {status.eventCount} event{status.eventCount === 1 ? "" : "s"}
+          {" · "}
+          <TextLink href={`/dashboard/cruises/${status.cruiseId}/review`}>Review</TextLink>
+        </p>
+      );
+    case "unreadable":
+      return (
+        <p className="text-xs text-warning">
+          Can&apos;t be read (scanned PDF). Try a spreadsheet version, or paste the
+          text instead.
+        </p>
+      );
+    case "needs_department_names":
+      return (
+        <p className="text-xs text-warning">
+          Add your department names in{" "}
+          <TextLink href="/dashboard/settings">Settings</TextLink> to extract.
+        </p>
+      );
+    case "ready":
+      return <p className="text-xs text-muted-foreground">Ready to extract</p>;
   }
-  if (needsOcr) {
-    return {
-      label: "Scanned PDF: no text found, needs OCR",
-      className: "text-warning",
-    };
-  }
-  return {
-    label: `Parsed ${dateFormat.format(new Date(parsedAt))} UTC`,
-    className: "text-success",
-  };
 }
 
 type FilesContentProps = {
@@ -40,14 +68,17 @@ type FilesContentProps = {
 export async function FilesContent({ cruiseId }: FilesContentProps) {
   const { supabase } = await requireUser();
 
- const { data, error } = await supabase
-  .from("source_files")
-  .select(
-    "id, file_name, file_type, storage_path, created_at, parsed_at, needs_ocr, parse_warnings",
-  )
-  .eq("cruise_id", cruiseId)
-  .neq("file_type", MANUAL_FILE_TYPE)
-  .order("created_at", { ascending: false });
+  const [filesResult, namesResult] = await Promise.all([
+    supabase
+      .from("source_files")
+      .select("id, file_name, file_type, created_at, needs_ocr, parse_warnings")
+      .eq("cruise_id", cruiseId)
+      .neq("file_type", MANUAL_FILE_TYPE)
+      .order("created_at", { ascending: false }),
+    supabase.from("department_names").select("id", { count: "exact", head: true }),
+  ]);
+
+  const { data, error } = filesResult;
 
   if (error) {
     return <p className="text-destructive">Could not load files: {error.message}</p>;
@@ -57,63 +88,65 @@ export async function FilesContent({ cruiseId }: FilesContentProps) {
     return <p className="text-muted-foreground">No files uploaded yet.</p>;
   }
 
-  // One query for every file's event count, rather than one query per file.
+  if (namesResult.error) {
+    // Not fatal: assume names exist, so Extract stays available and the
+    // action itself refuses if they don't.
+    console.error("FilesContent: department names count failed", {
+      error: namesResult.error,
+    });
+  }
+  const hasDepartmentNames = namesResult.error ? true : (namesResult.count ?? 0) > 0;
+
+  // One query for every file's events, rather than one query per file.
   const fileIds = data.map((file) => file.id);
-  const filesWithEvents = new Set<string>();
+  const eventCounts = new Map<string, number>();
 
-  if (fileIds.length > 0) {
-    const { data: eventRows, error: eventsError } = await supabase
-      .from("extracted_events")
-      .select("source_file_id")
-      .in("source_file_id", fileIds);
+  const { data: eventRows, error: eventsError } = await supabase
+    .from("extracted_events")
+    .select("source_file_id")
+    .in("source_file_id", fileIds);
 
-    if (eventsError) {
-      console.error("FilesContent: event lookup failed", { eventsError });
-      // Not fatal: the list still renders, just without the Delete events
-      // button until the next load.
-    } else {
-      for (const row of eventRows ?? []) {
-        filesWithEvents.add(row.source_file_id);
-      }
+  if (eventsError) {
+    console.error("FilesContent: event lookup failed", { eventsError });
+    // Not fatal: the list still renders, with every file shown as not yet
+    // extracted until the next load.
+  } else {
+    for (const row of eventRows ?? []) {
+      eventCounts.set(row.source_file_id, (eventCounts.get(row.source_file_id) ?? 0) + 1);
     }
   }
 
   return (
     <ul className="divide-y rounded-md border">
       {data.map((file) => {
-        const status = describeStatus(file.parsed_at, file.needs_ocr);
+        const eventCount = eventCounts.get(file.id) ?? 0;
+        const status = fileStatus(eventCount, file.needs_ocr, hasDepartmentNames, cruiseId);
         const warnings: string[] = file.parse_warnings ?? [];
-        const hasEvents = filesWithEvents.has(file.id);
 
         return (
           <li key={file.id} className="space-y-2 p-3">
             <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="font-medium">{file.file_name}</p>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium break-words">{file.file_name}</p>
                 <p className="text-xs text-muted-foreground">
                   {file.file_type} ·{" "}
                   {dateFormat.format(new Date(file.created_at))} UTC
                 </p>
-                <p className={`text-xs ${status.className}`}>{status.label}</p>
+                <StatusLine status={status} />
               </div>
 
-              <div className="flex flex-col items-end gap-2">
-                {file.storage_path && (
-                  <ParseButton
-                    sourceFileId={file.id}
-                    cruiseId={cruiseId}
-                    alreadyParsed={file.parsed_at !== null}
-                  />
+              <div className="flex max-w-64 shrink-0 flex-col items-end gap-2 text-right">
+                {status.kind === "ready" && (
+                  <ExtractButton sourceFileId={file.id} cruiseId={cruiseId} />
                 )}
-                <DeleteButton
-                  sourceFileId={file.id}
-                  cruiseId={cruiseId}
-                  fileName={file.file_name}
-                />
-                {hasEvents ? (
+                {status.kind === "extracted" ? (
                   <DeleteEventsButton sourceFileId={file.id} cruiseId={cruiseId} />
                 ) : (
-                  <ExtractButton sourceFileId={file.id} cruiseId={cruiseId} />
+                  <DeleteButton
+                    sourceFileId={file.id}
+                    cruiseId={cruiseId}
+                    fileName={file.file_name}
+                  />
                 )}
               </div>
             </div>

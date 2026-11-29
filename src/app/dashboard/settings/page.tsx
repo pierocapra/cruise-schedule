@@ -3,6 +3,9 @@ import { Suspense } from "react";
 import { AccountSection } from "./account-section";
 import { UsageSection } from "./usage-section";
 
+import { GuidelinesSection } from "./guidelines-section";
+import { DepartmentNamesSection } from "./department-names-section";
+
 const loading = <p className="text-sm text-muted-foreground">Loading…</p>;
 
 export default function SettingsPage() {
@@ -14,6 +17,20 @@ export default function SettingsPage() {
         <h2 className="text-sm font-medium">Account</h2>
         <Suspense fallback={loading}>
           <AccountSection />
+        </Suspense>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium">Department names</h2>
+        <Suspense fallback={loading}>
+          <DepartmentNamesSection />
+        </Suspense>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium">Scheduling guidelines</h2>
+        <Suspense fallback={loading}>
+          <GuidelinesSection />
         </Suspense>
       </section>
 

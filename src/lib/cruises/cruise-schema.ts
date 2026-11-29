@@ -2,10 +2,11 @@ import { z } from "zod";
 
 import { DATE_PATTERN, inclusiveDayCount, isRealIsoDate } from "../dates";
 
-// Keep in sync with cruises_ship_length and cruises_itinerary_notes_length
-// in the database.
+// Keep in sync with cruises_ship_length, cruises_itinerary_notes_length and
+// cruises_scheduling_notes_length in the database.
 export const MAX_SHIP_CHARS = 100;
 export const MAX_ITINERARY_NOTES_CHARS = 2000;
+export const MAX_SCHEDULING_NOTES_CHARS = 2000;
 
 // Application-level only, not a database constraint. Catches a typo'd year
 // or end date before it reaches the scheduling phases. Easy to raise later.
@@ -28,6 +29,13 @@ export const cruiseFieldsSchema = z.object({
     .max(
       MAX_ITINERARY_NOTES_CHARS,
       `Notes must be ${MAX_ITINERARY_NOTES_CHARS} characters or fewer`,
+    )
+    .nullable(),
+  scheduling_notes: z
+    .string()
+    .max(
+      MAX_SCHEDULING_NOTES_CHARS,
+      `Scheduling notes must be ${MAX_SCHEDULING_NOTES_CHARS} characters or fewer`,
     )
     .nullable(),
 });
@@ -83,5 +91,6 @@ export function normalizeCruise(cruise: CruiseInput): CruiseInput {
     ...cruise,
     ship: cruise.ship.trim(),
     itinerary_notes: blankToNull(cruise.itinerary_notes),
+    scheduling_notes: blankToNull(cruise.scheduling_notes),
   };
 }
