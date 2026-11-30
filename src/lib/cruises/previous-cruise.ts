@@ -1,3 +1,8 @@
+// Newest first: a later end wins; equal ends go to the later start.
+function compareDesc(a: string, b: string): number {
+  return a < b ? 1 : a > b ? -1 : 0;
+}
+
 export type CruiseDates = {
   id: string;
   start_date: string; // YYYY-MM-DD
@@ -17,20 +22,31 @@ export function pickPreviousCruise<T extends CruiseDates>(
   cruises: readonly T[],
   current: CruiseDates,
 ): T | null {
-  let best: T | null = null;
+  return pickPreviousCruises(cruises, current, 1)[0] ?? null;
+}
 
-  for (const cruise of cruises) {
-    if (cruise.id === current.id) continue;
-    if (cruise.end_date > current.start_date) continue;
 
-    if (
-      best === null ||
-      cruise.end_date > best.end_date ||
-      (cruise.end_date === best.end_date && cruise.start_date > best.start_date)
-    ) {
-      best = cruise;
-    }
-  }
+/**
+ * Up to `count` cruises that ended on or before `current` starts, newest
+ * first. Same rules as pickPreviousCruise (turnaround day counts, archived
+ * cruises count, ties on end date go to the later start).
+ */
+export function pickPreviousCruises<T extends CruiseDates>(
+  cruises: readonly T[],
+  current: CruiseDates,
+  count: number,
+): T[] {
+  if (!Number.isInteger(count) || count < 1) return [];
 
-  return best;
+  return cruises
+    .filter(
+      (cruise) =>
+        cruise.id !== current.id && cruise.end_date <= current.start_date,
+    )
+    .sort(
+      (a, b) =>
+        compareDesc(a.end_date, b.end_date) ||
+        compareDesc(a.start_date, b.start_date),
+    )
+    .slice(0, count);
 }

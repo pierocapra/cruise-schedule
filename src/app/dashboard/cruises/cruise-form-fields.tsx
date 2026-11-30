@@ -66,8 +66,9 @@ export function CruiseFormFields({ values, onChange }: CruiseFormFieldsProps) {
         />
         <p className="text-xs text-muted-foreground">
           Plain words for the AI drafting this cruise&apos;s schedule, e.g. who is
-          unavailable for a show or a one-off staffing change. Staffing levels are
-          not checked automatically.
+          unavailable for a show or a one-off staffing change. When you mention
+          someone, write their full name exactly as it appears on the Crew screen.
+          Staffing levels are not checked automatically.
         </p>
       </div>
     </>

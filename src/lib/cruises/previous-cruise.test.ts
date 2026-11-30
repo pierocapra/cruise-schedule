@@ -1,34 +1,39 @@
 import { describe, expect, it } from "vitest";
 
-import { pickPreviousCruise } from "./previous-cruise";
+import { pickPreviousCruise,pickPreviousCruises } from "./previous-cruise";
 
 const current = { id: "now", start_date: "2026-12-15", end_date: "2026-12-22" };
 
-describe("pickPreviousCruise", () => {
-  it("returns null when there is no other cruise", () => {
-    expect(pickPreviousCruise([current], current)).toBeNull();
+describe("pickPreviousCruises", () => {
+  const current = { id: "now", start_date: "2026-12-10", end_date: "2026-12-17" };
+  const cruises = [
+    { id: "a", start_date: "2026-11-01", end_date: "2026-11-08" },
+    { id: "b", start_date: "2026-11-24", end_date: "2026-12-10" }, // turnaround day
+    { id: "c", start_date: "2026-11-15", end_date: "2026-11-22" },
+    { id: "later", start_date: "2026-12-20", end_date: "2026-12-27" },
+    current,
+  ];
+
+  it("returns previous cruises newest first, up to count", () => {
+    const ids = pickPreviousCruises(cruises, current, 2).map((c) => c.id);
+    expect(ids).toEqual(["b", "c"]);
   });
 
-  it("picks the cruise that ended most recently", () => {
-    const older = { id: "older", start_date: "2026-11-01", end_date: "2026-11-08" };
-    const recent = { id: "recent", start_date: "2026-12-01", end_date: "2026-12-08" };
-    expect(pickPreviousCruise([older, recent, current], current)?.id).toBe("recent");
+  it("returns all of them when count is larger", () => {
+    const ids = pickPreviousCruises(cruises, current, 4).map((c) => c.id);
+    expect(ids).toEqual(["b", "c", "a"]);
   });
 
-  it("includes a back-to-back cruise ending on the start day", () => {
-    const backToBack = { id: "b2b", start_date: "2026-12-08", end_date: "2026-12-15" };
-    expect(pickPreviousCruise([backToBack, current], current)?.id).toBe("b2b");
+  it("returns nothing for a count below 1", () => {
+    expect(pickPreviousCruises(cruises, current, 0)).toEqual([]);
   });
 
-  it("ignores cruises that end after this one starts", () => {
-    const overlapping = { id: "overlap", start_date: "2026-12-10", end_date: "2026-12-16" };
-    const later = { id: "later", start_date: "2026-12-22", end_date: "2026-12-29" };
-    expect(pickPreviousCruise([overlapping, later, current], current)).toBeNull();
-  });
-
-  it("breaks a tie on end date with the later start", () => {
-    const long = { id: "long", start_date: "2026-11-01", end_date: "2026-12-08" };
-    const short = { id: "short", start_date: "2026-12-01", end_date: "2026-12-08" };
-    expect(pickPreviousCruise([long, short, current], current)?.id).toBe("short");
+  it("puts the later start first when end dates tie", () => {
+    const tied = [
+      { id: "long", start_date: "2026-11-01", end_date: "2026-12-01" },
+      { id: "short", start_date: "2026-11-24", end_date: "2026-12-01" },
+    ];
+    const ids = pickPreviousCruises(tied, current, 2).map((c) => c.id);
+    expect(ids).toEqual(["short", "long"]);
   });
 });

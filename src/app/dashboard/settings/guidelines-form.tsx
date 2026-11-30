@@ -72,14 +72,15 @@ export function GuidelinesForm({ initialText, savedAt }: GuidelinesFormProps) {
         maxLength={MAX_GUIDELINES_CHARS}
         rows={10}
         disabled={isPending}
-        placeholder="e.g. Every show needs 4 dancers and 2 singers. Rotate dressing-room duty so nobody does it two cruises running. Aim for 2–3 hours of work per person per day."
+        placeholder="e.g. Every show needs 4 dancers and 2 singers. Ana Lopez and Ben Carter shouldn't both work the late show. Aim for 2–3 hours of work per person per day."
         aria-label="Scheduling guidelines"
       />
 
       <p className="text-xs text-muted-foreground">
         Plain words for the AI drafting every cruise&apos;s schedule: staffing per
-        show, rotations, daily hour targets. Crew names are fine. Staffing levels
-        are not checked automatically, so review each draft.
+        show, rotations, daily hour targets. When you mention someone, write their
+        full name exactly as it appears on the Crew screen. Staffing levels are not
+        checked automatically, so review each draft.
       </p>
 
       <div className="flex items-center gap-3">
