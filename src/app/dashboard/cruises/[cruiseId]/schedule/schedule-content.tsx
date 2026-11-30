@@ -1,8 +1,19 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/lib/auth";
+import {
+  DAYS_PER_PAGE,
+  buildScheduleOverview,
+  pickWeekIndex,
+  splitIntoWeeks,
+} from "@/lib/scheduling/schedule-overview";
 
+import { loadSchedule } from "./load-schedule";
+import { ScheduleCalendar } from "./schedule-calendar";
 import { SchedulePanel } from "./schedule-panel";
+import { ScheduleTotals } from "./schedule-totals";
+import { WeekNav } from "./week-nav";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -17,47 +28,43 @@ function formatDate(isoDate: string): string {
 
 type ScheduleContentProps = {
   params: Promise<{ cruiseId: string }>;
+  searchParams: Promise<{ week?: string | string[] }>;
 };
 
-export async function ScheduleContent({ params }: ScheduleContentProps) {
+export async function ScheduleContent({ params, searchParams }: ScheduleContentProps) {
   const { cruiseId } = await params;
+  const { week } = await searchParams;
   const { supabase } = await requireUser();
 
-  // Assignments reach the cruise through event -> source file (as in setOnBoard).
-  const countAssignments = (status: "draft" | "accepted") =>
-    supabase
-      .from("assignments")
-      .select("id, extracted_events!inner(source_files!inner(cruise_id))", {
-        count: "exact",
-        head: true,
-      })
-      .eq("status", status)
-      .eq("extracted_events.source_files.cruise_id", cruiseId);
+  const result = await loadSchedule(supabase, cruiseId);
 
-  const [cruiseResult, draftResult, acceptedResult] = await Promise.all([
-    supabase
-      .from("cruises")
-      .select("id, ship, start_date, end_date, scheduling_notes")
-      .eq("id", cruiseId)
-      .maybeSingle(),
-    countAssignments("draft"),
-    countAssignments("accepted"),
-  ]);
-
-  const loadError = cruiseResult.error ?? draftResult.error ?? acceptedResult.error;
-  if (loadError) {
-    return (
-      <p className="text-destructive">Could not load the schedule: {loadError.message}</p>
-    );
-  }
-
-  const cruise = cruiseResult.data;
-  if (!cruise) {
+  if (result.status === "not_found") {
     notFound();
   }
 
-  const draftCount = draftResult.count ?? 0;
-  const acceptedCount = acceptedResult.count ?? 0;
+  if (result.status === "error") {
+    console.error("ScheduleContent: load failed", { cruiseId, error: result.error });
+    return (
+      <p className="text-destructive">Could not load the schedule. Please refresh the page.</p>
+    );
+  }
+
+  const { cruise, events, assignments, issues } = result.data;
+
+  const overview = buildScheduleOverview({
+    startDate: cruise.start_date,
+    endDate: cruise.end_date,
+    events,
+    assignments,
+    issues,
+  });
+
+  // Today in UTC: close enough to the ship's date to pick a starting week.
+  const today = new Date().toISOString().slice(0, 10);
+  const weeks = splitIntoWeeks(overview.days.map((day) => day.date));
+  const weekIndex = pickWeekIndex(weeks, week, today);
+  const firstIndex = weekIndex * DAYS_PER_PAGE;
+  const visibleDays = overview.days.slice(firstIndex, firstIndex + DAYS_PER_PAGE);
 
   return (
     <div className="space-y-6">
@@ -67,16 +74,46 @@ export async function ScheduleContent({ params }: ScheduleContentProps) {
           {cruise.ship ?? "No ship set"} · {formatDate(cruise.start_date)} –{" "}
           {formatDate(cruise.end_date)}
         </p>
-        <p className="text-sm">
-          {draftCount} draft · {acceptedCount} accepted assignments
-        </p>
       </div>
+
+      <ScheduleTotals totals={overview.totals} />
 
       <SchedulePanel
         cruiseId={cruise.id}
         initialNotes={cruise.scheduling_notes}
-        hasDrafts={draftCount > 0}
+        hasDrafts={overview.totals.draft > 0}
       />
+
+      <div className="space-y-3">
+        <p className="max-w-prose text-sm text-muted-foreground">
+          Staffing levels aren&apos;t checked: the app doesn&apos;t know how many people each
+          event needs, so check the crew count on each event.
+        </p>
+
+        {overview.eventsOutsideDates > 0 && (
+          <p className="text-sm">
+            {overview.eventsOutsideDates === 1
+              ? "1 event falls"
+              : `${overview.eventsOutsideDates} events fall`}{" "}
+            outside the cruise dates and isn&apos;t shown here.{" "}
+            <Link href={`/dashboard/cruises/${cruise.id}/review`} className="underline">
+              Check on Review
+            </Link>
+          </p>
+        )}
+
+        {weeks.length > 1 && (
+          <WeekNav
+            cruiseId={cruise.id}
+            weekIndex={weekIndex}
+            weekCount={weeks.length}
+            firstDay={weeks[weekIndex][0]}
+            lastDay={weeks[weekIndex][weeks[weekIndex].length - 1]}
+          />
+        )}
+
+        <ScheduleCalendar days={visibleDays} firstDayNumber={firstIndex + 1} />
+      </div>
     </div>
   );
 }

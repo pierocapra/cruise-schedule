@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  AssignmentIssue,
   isDayBlocked,
+  IssueSeverity,
   validateAssignments,
   type ValidatableAssignment,
   type ValidationContext,
@@ -90,7 +92,7 @@ describe("validateAssignments", () => {
     const rehearsal = assignment({ event: { start_time: "19:30", end_time: "21:00" } });
     expect(validateAssignments([show, rehearsal], context)).toEqual([
       {
-        severity: "error",
+        severity: "warning",
         kind: "overlap",
         message: "Overlaps another call",
         crewMemberId: "jade",
@@ -141,19 +143,38 @@ describe("validateAssignments", () => {
 });
 
 describe("isDayBlocked", () => {
+   function makeIssue(
+    severity: IssueSeverity,
+    crewMemberId: string,
+    days: string[],
+  ): AssignmentIssue {
+    return {
+      severity,
+      kind: severity === "error" ? "unreviewed_event" : "overlap",
+      message: "test",
+      crewMemberId,
+      days,
+      assignmentIds: ["a1"],
+    };
+  }
+
   it("blocks only the person and days an error touches", () => {
-    const lateShow = assignment({
-      event: { start_time: "22:00", end_time: "01:00", ends_next_day: true },
-    });
-    const earlyCall = assignment({
-      event: { event_date: "2026-12-02", start_time: "00:30", end_time: "02:00" },
-    });
-    const issues = validateAssignments([lateShow, earlyCall], context);
+    const issues = [makeIssue("error", "jade", ["2026-12-01", "2026-12-02"])];
 
     expect(isDayBlocked(issues, "jade", "2026-12-01")).toBe(true);
     expect(isDayBlocked(issues, "jade", "2026-12-02")).toBe(true);
     expect(isDayBlocked(issues, "jade", "2026-12-03")).toBe(false);
-    expect(isDayBlocked(issues, "tom", "2026-12-01")).toBe(false);
+    expect(isDayBlocked(issues, "sam", "2026-12-01")).toBe(false);
+  });
+
+  it("never blocks on warnings", () => {
+    const issues = [
+      makeIssue("warning", "jade", ["2026-12-01"]), // overlap
+      makeIssue("warning", "jade", ["2026-12-02"]), // day off
+    ];
+
+    expect(isDayBlocked(issues, "jade", "2026-12-01")).toBe(false);
+    expect(isDayBlocked(issues, "jade", "2026-12-02")).toBe(false);
   });
 
   it("is false when there are no issues", () => {

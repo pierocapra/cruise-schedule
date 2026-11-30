@@ -2,8 +2,18 @@ import { intervalsOverlap, workingInterval, type Interval, type TimedEvent } fro
 
 export type IssueKind = "overlap" | "not_on_cruise" | "unreviewed_event" | "day_off";
 
-// v1 has errors only (decision 12); warnings come with the rest/max-hours rules.
-export type IssueSeverity = "error";
+/**
+ * Errors block Accept day: the data is wrong and quick to fix.
+ * Warnings are judgement calls: the manager can accept anyway.
+ */
+export type IssueSeverity = "error" | "warning";
+
+export const ISSUE_SEVERITY: Record<IssueKind, IssueSeverity> = {
+  overlap: "warning",
+  day_off: "warning",
+  not_on_cruise: "error",
+  unreviewed_event: "error",
+};
 
 export type AssignmentIssue = {
   severity: IssueSeverity;
@@ -31,9 +41,9 @@ export type ValidationContext = {
 };
 
 /**
- * Errors for a cruise's assignments. Errors block Accept day for the person
- * and days they touch; edits always save (decision 12). Staffing levels are
- * not checked here (decision 13).
+ * Issues for a cruise's assignments. Errors block Accept day for the person
+ * and days they touch; warnings only ask for confirmation. Edits always save.
+ * Staffing levels are not checked here (decision 13).
  */
 export function validateAssignments(
   assignments: readonly ValidatableAssignment[],
@@ -43,7 +53,7 @@ export function validateAssignments(
 
   function single(assignment: ValidatableAssignment, kind: IssueKind, message: string) {
     issues.push({
-      severity: "error",
+      severity: ISSUE_SEVERITY[kind],
       kind,
       message,
       crewMemberId: assignment.crew_member_id,
@@ -93,7 +103,7 @@ export function validateAssignments(
         if (!intervalsOverlap(a.interval, b.interval)) continue;
 
         issues.push({
-          severity: "error",
+          severity: ISSUE_SEVERITY.overlap,
           kind: "overlap",
           message: "Overlaps another call",
           crewMemberId,

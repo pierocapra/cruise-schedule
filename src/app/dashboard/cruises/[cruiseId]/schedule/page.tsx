@@ -10,23 +10,24 @@ export const maxDuration = 60;
 
 type SchedulePageProps = {
   params: Promise<{ cruiseId: string }>;
+  searchParams: Promise<{ week?: string | string[] }>;
 };
 
 // Awaits nothing: params goes straight to the Suspense children (cacheComponents).
-export default function SchedulePage({ params }: SchedulePageProps) {
+export default function SchedulePage({ params, searchParams }: SchedulePageProps) {
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-6">
       <Suspense fallback={null}>
-        <CruiseBackLink params={params} />
+        <CruiseBackLink params={params} searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<p className="text-muted-foreground">Loading schedule…</p>}>
-        <ScheduleContent params={params} />
+        <ScheduleContent params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function CruiseBackLink({ params }: SchedulePageProps) {
+async function CruiseBackLink({ params, searchParams }: SchedulePageProps) {
   const { cruiseId } = await params;
   return <BackLink href={`/dashboard/cruises/${cruiseId}`}>Back to cruise</BackLink>;
 }
