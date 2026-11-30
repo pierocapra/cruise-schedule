@@ -13,12 +13,18 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 
 type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
-export type ScheduleEvent = OverviewEvent & { reviewed: boolean };
+export type ScheduleEvent = OverviewEvent & {
+  reviewed: boolean;
+  venue: string | null;
+  notes: string | null;
+};
 
 export type ScheduleAssignment = OverviewAssignment & {
   crew_member_id: string;
   call_offset_minutes: number;
 };
+
+export type ScheduleCrewMember = { id: string; name: string; role: string | null };
 
 export type ScheduleData = {
   cruise: {
@@ -30,6 +36,8 @@ export type ScheduleData = {
   };
   events: ScheduleEvent[];
   assignments: ScheduleAssignment[];
+  /** The whole roster (deactivated people too), for names. */
+  crew: ScheduleCrewMember[];
   issues: AssignmentIssue[];
 };
 
@@ -49,31 +57,39 @@ export async function loadSchedule(
 ): Promise<LoadScheduleResult> {
   // 1. Independent reads in parallel. Assignments reach the cruise through
   //    event -> source file, so they don't need the source ids first.
-  const [cruiseResult, sourcesResult, onBoardResult, daysOffResult, assignmentsResult] =
-    await Promise.all([
+  const [
+    cruiseResult,
+    sourcesResult,
+    crewResult,
+    onBoardResult,
+    daysOffResult,
+    assignmentsResult,
+  ] = await Promise.all([
+    supabase
+      .from("cruises")
+      .select("id, ship, start_date, end_date, scheduling_notes")
+      .eq("id", cruiseId)
+      .maybeSingle(),
+    supabase.from("source_files").select("id").eq("cruise_id", cruiseId),
+    supabase.from("crew_members").select("id, name, role"),
+    supabase.from("cruise_crew").select("crew_member_id").eq("cruise_id", cruiseId),
+    supabase.from("crew_days_off").select("crew_member_id, day").eq("cruise_id", cruiseId),
+    fetchAllRows((from, to) =>
       supabase
-        .from("cruises")
-        .select("id, ship, start_date, end_date, scheduling_notes")
-        .eq("id", cruiseId)
-        .maybeSingle(),
-      supabase.from("source_files").select("id").eq("cruise_id", cruiseId),
-      supabase.from("cruise_crew").select("crew_member_id").eq("cruise_id", cruiseId),
-      supabase.from("crew_days_off").select("crew_member_id, day").eq("cruise_id", cruiseId),
-      fetchAllRows((from, to) =>
-        supabase
-          .from("assignments")
-          .select(
-            "id, event_id, crew_member_id, call_offset_minutes, status, extracted_events!inner(source_files!inner(cruise_id))",
-          )
-          .eq("extracted_events.source_files.cruise_id", cruiseId)
-          .order("id")
-          .range(from, to),
-      ),
-    ]);
+        .from("assignments")
+        .select(
+          "id, event_id, crew_member_id, call_offset_minutes, status, extracted_events!inner(source_files!inner(cruise_id))",
+        )
+        .eq("extracted_events.source_files.cruise_id", cruiseId)
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
 
   const loadError =
     cruiseResult.error ??
     sourcesResult.error ??
+    crewResult.error ??
     onBoardResult.error ??
     daysOffResult.error ??
     (assignmentsResult.ok ? null : assignmentsResult.error);
@@ -96,7 +112,9 @@ export async function loadSchedule(
       : await fetchAllRows((from, to) =>
           supabase
             .from("extracted_events")
-            .select("id, title, event_date, start_time, end_time, ends_next_day, reviewed")
+            .select(
+              "id, title, event_date, start_time, end_time, ends_next_day, venue, notes, reviewed",
+            )
             .in("source_file_id", sourceIds)
             .order("id")
             .range(from, to),
@@ -114,6 +132,8 @@ export async function loadSchedule(
     start_time: row.start_time,
     end_time: row.end_time,
     ends_next_day: row.ends_next_day,
+    venue: row.venue,
+    notes: row.notes,
     reviewed: row.reviewed,
   }));
 
@@ -127,6 +147,12 @@ export async function loadSchedule(
         status: row.status === "accepted" ? "accepted" : "draft",
       }))
     : [];
+
+  const crew: ScheduleCrewMember[] = (crewResult.data ?? []).map((member) => ({
+    id: member.id,
+    name: member.name,
+    role: member.role,
+  }));
 
   // 4. The validator needs each assignment's event times and reviewed flag.
   const eventById = new Map(events.map((event) => [event.id, event]));
@@ -147,5 +173,5 @@ export async function loadSchedule(
     daysOff: groupDaysOffByMember(daysOffResult.data ?? []),
   });
 
-  return { status: "ok", data: { cruise, events, assignments, issues } };
+  return { status: "ok", data: { cruise, events, assignments, crew, issues } };
 }

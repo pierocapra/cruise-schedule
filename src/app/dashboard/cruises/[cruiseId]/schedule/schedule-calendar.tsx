@@ -2,28 +2,63 @@ import { formatTimes } from "@/lib/extraction/event-format";
 import type { DaySummary, EventSummary } from "@/lib/scheduling/schedule-overview";
 
 import { formatShortDay } from "./day-format";
+import { EventPreview, eventPreviewId, type EventPreviewData } from "./event-preview";
 import { StatusLabel } from "./status-label";
 
-function EventCard({ summary }: { summary: EventSummary }) {
+type Previews = ReadonlyMap<string, EventPreviewData>;
+
+function EventCard({ summary, preview }: { summary: EventSummary; preview?: EventPreviewData }) {
   const { event } = summary;
 
-  return (
-    <li className="space-y-1 rounded-md border bg-card p-2">
-      <p className="text-xs tabular-nums text-muted-foreground">
+  // A <button> may only hold inline content, so the lines are block spans.
+  const content = (
+    <>
+      <span className="block text-xs tabular-nums text-muted-foreground">
         {formatTimes(event.start_time, event.end_time, event.ends_next_day)}
-      </p>
-      <p className="text-sm font-medium leading-snug">{event.title}</p>
-      <div className="flex items-center justify-between gap-2">
+      </span>
+      <span className="block text-sm font-medium leading-snug">{event.title}</span>
+      <span className="flex items-center justify-between gap-2">
         <StatusLabel status={summary.status} />
         {summary.crewCount > 0 && (
           <span className="text-xs text-muted-foreground">{summary.crewCount} crew</span>
         )}
-      </div>
+      </span>
+    </>
+  );
+
+  const cardClass = "w-full space-y-1 rounded-md border bg-card p-2 text-left";
+
+  if (!preview) {
+    return (
+      <li>
+        <div className={cardClass}>{content}</div>
+      </li>
+    );
+  }
+
+  return (
+    <li>
+      <button
+        type="button"
+        popoverTarget={eventPreviewId(event.id)}
+        className={`${cardClass} cursor-pointer hover:bg-muted/50`}
+      >
+        {content}
+      </button>
+      <EventPreview summary={summary} data={preview} />
     </li>
   );
 }
 
-function DayColumn({ day, dayNumber }: { day: DaySummary; dayNumber: number }) {
+function DayColumn({
+  day,
+  dayNumber,
+  previews,
+}: {
+  day: DaySummary;
+  dayNumber: number;
+  previews: Previews;
+}) {
   return (
     <section className="flex min-w-0 flex-col gap-2 rounded-lg border p-2">
       <header className="space-y-1 border-b pb-2">
@@ -37,7 +72,11 @@ function DayColumn({ day, dayNumber }: { day: DaySummary; dayNumber: number }) {
       ) : (
         <ul className="space-y-2">
           {day.events.map((summary) => (
-            <EventCard key={summary.event.id} summary={summary} />
+            <EventCard
+              key={summary.event.id}
+              summary={summary}
+              preview={previews.get(summary.event.id)}
+            />
           ))}
         </ul>
       )}
@@ -49,9 +88,11 @@ type ScheduleCalendarProps = {
   days: DaySummary[];
   /** Day number of the first column within the cruise (Day 1 = first day). */
   firstDayNumber: number;
+  /** Details and crew for each event, keyed by event id. */
+  previews: Previews;
 };
 
-export function ScheduleCalendar({ days, firstDayNumber }: ScheduleCalendarProps) {
+export function ScheduleCalendar({ days, firstDayNumber, previews }: ScheduleCalendarProps) {
   if (days.length === 0) {
     return <p className="text-sm text-muted-foreground">This cruise has no days to show.</p>;
   }
@@ -63,7 +104,12 @@ export function ScheduleCalendar({ days, firstDayNumber }: ScheduleCalendarProps
         style={{ gridTemplateColumns: `repeat(${days.length}, minmax(10rem, 1fr))` }}
       >
         {days.map((day, index) => (
-          <DayColumn key={day.date} day={day} dayNumber={firstDayNumber + index} />
+          <DayColumn
+            key={day.date}
+            day={day}
+            dayNumber={firstDayNumber + index}
+            previews={previews}
+          />
         ))}
       </div>
     </div>

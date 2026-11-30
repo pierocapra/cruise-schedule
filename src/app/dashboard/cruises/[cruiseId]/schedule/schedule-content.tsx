@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/lib/auth";
+import { groupCrewByEvent } from "@/lib/scheduling/event-crew";
 import {
   DAYS_PER_PAGE,
   buildScheduleOverview,
@@ -9,6 +10,7 @@ import {
   splitIntoWeeks,
 } from "@/lib/scheduling/schedule-overview";
 
+import type { EventPreviewData } from "./event-preview";
 import { loadSchedule } from "./load-schedule";
 import { ScheduleCalendar } from "./schedule-calendar";
 import { SchedulePanel } from "./schedule-panel";
@@ -49,7 +51,7 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
     );
   }
 
-  const { cruise, events, assignments, issues } = result.data;
+  const { cruise, events, assignments, crew, issues } = result.data;
 
   const overview = buildScheduleOverview({
     startDate: cruise.start_date,
@@ -58,6 +60,12 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
     assignments,
     issues,
   });
+
+  // Crew, call times and problems for each event's preview.
+  const crewByEvent = groupCrewByEvent({ events, assignments, crew, issues });
+  const previews = new Map<string, EventPreviewData>(
+    events.map((event) => [event.id, { event, crew: crewByEvent.get(event.id) ?? [] }]),
+  );
 
   // Today in UTC: close enough to the ship's date to pick a starting week.
   const today = new Date().toISOString().slice(0, 10);
@@ -87,7 +95,8 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
       <div className="space-y-3">
         <p className="max-w-prose text-sm text-muted-foreground">
           Staffing levels aren&apos;t checked: the app doesn&apos;t know how many people each
-          event needs, so check the crew count on each event.
+          event needs, so check the crew count on each event. Click an event to see who is on
+          it and their call times.
         </p>
 
         {overview.eventsOutsideDates > 0 && (
@@ -112,7 +121,11 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
           />
         )}
 
-        <ScheduleCalendar days={visibleDays} firstDayNumber={firstIndex + 1} />
+        <ScheduleCalendar
+          days={visibleDays}
+          firstDayNumber={firstIndex + 1}
+          previews={previews}
+        />
       </div>
     </div>
   );
