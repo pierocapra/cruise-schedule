@@ -12,6 +12,8 @@ type DraftButtonProps = {
   cruiseId: string;
   // Drafts already exist: running again replaces them, so confirm first.
   hasDrafts: boolean;
+  // Set when something on the page must happen first (e.g. unsaved notes).
+  disabledReason?: string | null;
 };
 
 type Message = {
@@ -35,7 +37,7 @@ function successText(result: Extract<DraftScheduleResult, { ok: true }>): string
   return parts.join(" ");
 }
 
-export function DraftButton({ cruiseId, hasDrafts }: DraftButtonProps) {
+export function DraftButton({ cruiseId, hasDrafts, disabledReason  }: DraftButtonProps) {
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -74,6 +76,7 @@ export function DraftButton({ cruiseId, hasDrafts }: DraftButtonProps) {
   }
 
   function handleClick() {
+    if (disabledReason) return;
     setMessage(null);
     if (hasDrafts) {
       setConfirming(true);
@@ -91,7 +94,7 @@ export function DraftButton({ cruiseId, hasDrafts }: DraftButtonProps) {
             accepted crew. Accepted assignments are kept.
           </p>
           <div className="flex gap-2">
-            <Button type="button" onClick={runDraft}>
+            <Button type="button" onClick={runDraft} disabled={isPending || Boolean(disabledReason)}>
               <Sparkles />
               Replace draft
             </Button>
@@ -101,12 +104,16 @@ export function DraftButton({ cruiseId, hasDrafts }: DraftButtonProps) {
           </div>
         </div>
       ) : (
-        <Button type="button" disabled={isPending} onClick={handleClick}>
+        <Button type="button" disabled={isPending || Boolean(disabledReason)} onClick={handleClick}>
           <Sparkles />
           {isPending ? "Drafting… this can take up to a minute" : "Draft with AI"}
         </Button>
       )}
 
+      {disabledReason && !isPending && (
+        <p className="text-sm text-muted-foreground">{disabledReason}</p>
+      )}
+      
       {message && (
         <p
           role={message.kind === "error" ? "alert" : "status"}

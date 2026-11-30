@@ -6,6 +6,7 @@ import { UsageSection } from "./usage-section";
 import { GuidelinesSection } from "./guidelines-section";
 import { DepartmentNamesSection } from "./department-names-section";
 
+
 const loading = <p className="text-sm text-muted-foreground">Loading…</p>;
 
 export default function SettingsPage() {

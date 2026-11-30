@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { requireUser } from "@/lib/auth";
 
-import { DraftButton } from "./draft-button";
+import { SchedulePanel } from "./schedule-panel";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -37,7 +37,7 @@ export async function ScheduleContent({ params }: ScheduleContentProps) {
   const [cruiseResult, draftResult, acceptedResult] = await Promise.all([
     supabase
       .from("cruises")
-      .select("id, ship, start_date, end_date")
+      .select("id, ship, start_date, end_date, scheduling_notes")
       .eq("id", cruiseId)
       .maybeSingle(),
     countAssignments("draft"),
@@ -72,15 +72,11 @@ export async function ScheduleContent({ params }: ScheduleContentProps) {
         </p>
       </div>
 
-      <div className="space-y-2">
-        <p className="max-w-prose text-sm text-muted-foreground">
-          The AI suggests who works each event, using your scheduling guidelines,
-          this cruise&apos;s notes and who did which duties on recent cruises.
-          Everything it suggests stays a draft until you accept it, and accepted
-          work is never changed by a new draft.
-        </p>
-        <DraftButton cruiseId={cruise.id} hasDrafts={draftCount > 0} />
-      </div>
+      <SchedulePanel
+        cruiseId={cruise.id}
+        initialNotes={cruise.scheduling_notes}
+        hasDrafts={draftCount > 0}
+      />
     </div>
   );
 }

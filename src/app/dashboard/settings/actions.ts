@@ -7,6 +7,11 @@ import { prepareGuidelines } from "@/lib/scheduling/guidelines";
 
 import { prepareDepartmentName } from "@/lib/extraction/department-name-rules";
 
+import {
+  MAX_ROTATION_HISTORY_CRUISES,
+  MIN_ROTATION_HISTORY_CRUISES,
+} from "@/lib/scheduling/rotation-history";
+
 export type SaveGuidelinesResult =
   | { ok: true }
   | { ok: false; message: string };
@@ -50,6 +55,49 @@ export async function saveSchedulingGuidelines(
     }
 
     return { ok: false, message: "Could not save the guidelines. Please try again." };
+  }
+
+  revalidatePath("/dashboard/settings");
+  return { ok: true };
+}
+
+/**
+ * Saves how many previous cruises the AI looks back over for rotation.
+ * Upserts only this column: the guidelines and their "Last saved" time are
+ * untouched (on the first save the guidelines start as '').
+ */
+export async function saveRotationHistoryCruises(
+  value: number,
+): Promise<SaveGuidelinesResult> {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < MIN_ROTATION_HISTORY_CRUISES ||
+    value > MAX_ROTATION_HISTORY_CRUISES
+  ) {
+    return {
+      ok: false,
+      message: `Choose between ${MIN_ROTATION_HISTORY_CRUISES} and ${MAX_ROTATION_HISTORY_CRUISES} cruises.`,
+    };
+  }
+
+  const { supabase } = await requireUser();
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { ok: false, message: "Your session has expired. Please sign in again." };
+  }
+
+  const { error: saveError } = await supabase
+    .from("scheduling_guidelines")
+    .upsert(
+      { user_id: userData.user.id, rotation_history_cruises: value },
+      { onConflict: "user_id" },
+    );
+
+  if (saveError) {
+    console.error("saveRotationHistoryCruises: upsert failed", { saveError });
+    return { ok: false, message: "Could not save this setting. Please try again." };
   }
 
   revalidatePath("/dashboard/settings");

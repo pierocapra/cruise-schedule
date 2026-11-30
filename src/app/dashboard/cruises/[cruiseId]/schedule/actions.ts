@@ -18,6 +18,7 @@ import {
 } from "@/lib/scheduling/rotation-history";
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 import { ModelBusyError } from "@/lib/extraction/model-client";
+import { prepareSchedulingNotes } from "@/lib/scheduling/scheduling-notes";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -354,4 +355,55 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
     skipped: mapped.skipped,
     unstaffedEvents: mapped.unstaffedEvents,
   };
+}
+
+// 23514 = check_violation: the database's own length rule.
+const CHECK_VIOLATION = "23514";
+
+export type SaveSchedulingNotesResult =
+  | { ok: true; notes: string | null }
+  | { ok: false; message: string };
+
+/** Saves this cruise's notes for the AI drafter (blank clears them). */
+export async function saveSchedulingNotes(
+  cruiseId: string,
+  text: string,
+): Promise<SaveSchedulingNotesResult> {
+  if (typeof cruiseId !== "string" || !UUID_PATTERN.test(cruiseId)) {
+    return { ok: false, message: "Invalid cruise id." };
+  }
+
+  const prepared = prepareSchedulingNotes(text);
+  if (!prepared.ok) {
+    return prepared;
+  }
+
+  const { supabase } = await requireUser();
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { ok: false, message: "Your session has expired. Please sign in again." };
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from("cruises")
+    .update({ scheduling_notes: prepared.notes })
+    .eq("id", cruiseId)
+    .select("id");
+
+  if (updateError) {
+    console.error("saveSchedulingNotes: update failed", { cruiseId, updateError });
+    if (updateError.code === CHECK_VIOLATION) {
+      return { ok: false, message: "These notes are too long to save." };
+    }
+    return { ok: false, message: "Could not save the notes. Please try again." };
+  }
+
+  // RLS hides other accounts' cruises: an update that matches nothing.
+  if (!updated || updated.length === 0) {
+    return { ok: false, message: "That cruise could not be found." };
+  }
+
+  revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
+  return { ok: true, notes: prepared.notes };
 }
