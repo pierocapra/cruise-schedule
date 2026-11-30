@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { extractionWindowStart, readDailyLimit } from "./extraction-limit";
+import { extractionWindowStart, readDailyLimit, DEFAULT_DAILY_LIMIT } from "./extraction-limit";
 
 describe("readDailyLimit", () => {
   it("uses the default when the variable is missing", () => {
-    expect(readDailyLimit(undefined)).toBe(20);
+    expect(readDailyLimit(undefined)).toBe(DEFAULT_DAILY_LIMIT);
   });
 
   it("accepts a positive whole number", () => {
@@ -12,16 +12,16 @@ describe("readDailyLimit", () => {
   });
 
   it("falls back to the default for text", () => {
-    expect(readDailyLimit("abc")).toBe(20);
+    expect(readDailyLimit("abc")).toBe(DEFAULT_DAILY_LIMIT); 
   });
 
   it("falls back to the default for zero and negatives", () => {
-    expect(readDailyLimit("0")).toBe(20);
-    expect(readDailyLimit("-3")).toBe(20);
+    expect(readDailyLimit("0")).toBe(DEFAULT_DAILY_LIMIT);
+    expect(readDailyLimit("-3")).toBe(DEFAULT_DAILY_LIMIT);
   });
 
   it("falls back to the default for fractions", () => {
-    expect(readDailyLimit("2.5")).toBe(20);
+    expect(readDailyLimit("2.5")).toBe(DEFAULT_DAILY_LIMIT);
   });
 });
 

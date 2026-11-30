@@ -1,0 +1,350 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { requireUser } from "@/lib/auth";
+import { pickPreviousCruises } from "@/lib/cruises/previous-cruise";
+import { groupDaysOffByMember } from "@/lib/crew/day-off";
+import {
+  MAX_DAILY_EXTRACTIONS,
+  extractionWindowStart,
+} from "@/lib/extraction/extraction-limit";
+import { createGeminiClientFromEnv } from "@/lib/extraction/gemini-client";
+import { buildDraftPrompt } from "@/lib/scheduling/draft-prompt";
+import { DRAFT_JSON_SCHEMA, mapDraftResponse } from "@/lib/scheduling/draft-response";
+import {
+  type RotationHistoryRow,
+  readRotationHistoryCruises,
+} from "@/lib/scheduling/rotation-history";
+import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// 23505 = unique_violation, 23503 = foreign_key_violation.
+const UNIQUE_VIOLATION = "23505";
+const FOREIGN_KEY_VIOLATION = "23503";
+
+// .in() puts every id in the URL; 100 UUIDs keep it well under URL limits.
+const ID_CHUNK_SIZE = 100;
+
+const GENERIC_FAILURE = "Could not draft the schedule. Please try again.";
+
+function chunk<T>(items: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? `1 ${one}` : `${count} ${many}`;
+}
+
+export type DraftScheduleResult =
+  | { ok: true; drafted: number; skipped: number; unstaffedEvents: number }
+  | {
+      ok: false;
+      message: string;
+      // The button shows a link to Review / Crew on board.
+      needsReview?: boolean;
+      needsCrew?: boolean;
+    };
+
+/**
+ * Asks the AI for a draft of the whole cruise. Accepted assignments are sent
+ * as fixed and never changed; events with no accepted crew get new drafts,
+ * replacing their old ones. Nothing is written until the AI's answer has
+ * been read and checked.
+ */
+export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResult> {
+  if (typeof cruiseId !== "string" || !UUID_PATTERN.test(cruiseId)) {
+    return { ok: false, message: "Invalid cruise id." };
+  }
+
+  const { supabase } = await requireUser();
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { ok: false, message: "Your session has expired. Please sign in again." };
+  }
+
+  // 1. Independent reads, in parallel. All are small (no row-cap risk):
+  //    cruises, roster, who's on board, days off, sources, settings.
+  const [cruisesResult, crewResult, onBoardResult, daysOffResult, sourcesResult, settingsResult] =
+    await Promise.all([
+      supabase.from("cruises").select("id, start_date, end_date, scheduling_notes"),
+      supabase.from("crew_members").select("id, name, crew_group, role, deactivated_at"),
+      supabase.from("cruise_crew").select("crew_member_id").eq("cruise_id", cruiseId),
+      supabase.from("crew_days_off").select("crew_member_id, day").eq("cruise_id", cruiseId),
+      supabase.from("source_files").select("id").eq("cruise_id", cruiseId),
+      supabase
+        .from("scheduling_guidelines")
+        .select("guidelines, rotation_history_cruises")
+        .maybeSingle(),
+    ]);
+
+  const loadError =
+    cruisesResult.error ??
+    crewResult.error ??
+    onBoardResult.error ??
+    daysOffResult.error ??
+    sourcesResult.error ??
+    settingsResult.error;
+
+  if (loadError) {
+    console.error("draftSchedule: load failed", { cruiseId, loadError });
+    return { ok: false, message: GENERIC_FAILURE };
+  }
+
+  const cruises = cruisesResult.data ?? [];
+  const cruise = cruises.find((candidate) => candidate.id === cruiseId);
+  if (!cruise) {
+    return { ok: false, message: "That cruise could not be found." };
+  }
+
+  // 2. Events, through the cruise's sources (events have no cruise_id).
+  const sourceIds = (sourcesResult.data ?? []).map((source) => source.id);
+
+  const eventsResult =
+    sourceIds.length === 0
+      ? { ok: true as const, rows: [] }
+      : await fetchAllRows((from, to) =>
+          supabase
+            .from("extracted_events")
+            .select(
+              "id, event_date, start_time, end_time, ends_next_day, venue, type, title, notes, reviewed",
+            )
+            .in("source_file_id", sourceIds)
+            .order("id")
+            .range(from, to),
+        );
+
+  if (!eventsResult.ok) {
+    console.error("draftSchedule: events load failed", { cruiseId, error: eventsResult.error });
+    return { ok: false, message: GENERIC_FAILURE };
+  }
+
+  const events = eventsResult.rows;
+
+  if (events.length === 0) {
+    return {
+      ok: false,
+      message: "This cruise has no events yet. Extract or add events, then review them.",
+      needsReview: true,
+    };
+  }
+
+  // Decided: no draft until every event is reviewed.
+  const unreviewed = events.filter((event) => !event.reviewed).length;
+  if (unreviewed > 0) {
+    return {
+      ok: false,
+      message: `${plural(unreviewed, "event still needs", "events still need")} reviewing before the AI can draft a schedule.`,
+      needsReview: true,
+    };
+  }
+
+  // 3. Crew: the whole roster for names in text; only active people on
+  //    board can be drafted.
+  const crew = crewResult.data ?? [];
+  const onBoardIds = new Set((onBoardResult.data ?? []).map((row) => row.crew_member_id));
+  const daysOffByMember = groupDaysOffByMember(daysOffResult.data ?? []);
+
+  const onBoard = crew
+    .filter((member) => onBoardIds.has(member.id) && member.deactivated_at === null)
+    .map((member) => ({
+      id: member.id,
+      role: member.role,
+      crew_group: member.crew_group,
+      daysOff: daysOffByMember.get(member.id) ?? [],
+    }));
+
+  if (onBoard.length === 0) {
+    return {
+      ok: false,
+      message: "Nobody is on board this cruise yet. Add crew on board before drafting.",
+      needsCrew: true,
+    };
+  }
+
+  // 4. Accepted assignments (fixed) and rotation history, both paged.
+  const settings = settingsResult.data;
+  const previousCruises = pickPreviousCruises(
+    cruises,
+    cruise,
+    readRotationHistoryCruises(settings?.rotation_history_cruises),
+  );
+  const previousCruiseIds = previousCruises.map((previous) => previous.id);
+
+  const [acceptedResult, historyResult] = await Promise.all([
+    fetchAllRows((from, to) =>
+      supabase
+        .from("assignments")
+        .select(
+          "id, event_id, crew_member_id, call_offset_minutes, extracted_events!inner(source_files!inner(cruise_id))",
+        )
+        .eq("status", "accepted")
+        .eq("extracted_events.source_files.cruise_id", cruiseId)
+        .order("id")
+        .range(from, to),
+    ),
+    previousCruiseIds.length === 0
+      ? Promise.resolve({ ok: true as const, rows: [] as RotationHistoryRow[] })
+      : fetchAllRows((from, to) =>
+          supabase
+            .from("rotation_history_counts")
+            .select("cruise_id, crew_member_id, title, times")
+            .in("cruise_id", previousCruiseIds)
+            .order("cruise_id")
+            .order("crew_member_id")
+            .order("title")
+            .range(from, to),
+        ),
+  ]);
+
+  if (!acceptedResult.ok || !historyResult.ok) {
+    console.error("draftSchedule: assignments/history load failed", {
+      cruiseId,
+      acceptedError: acceptedResult.ok ? null : acceptedResult.error,
+      historyError: historyResult.ok ? null : historyResult.error,
+    });
+    return { ok: false, message: GENERIC_FAILURE };
+  }
+
+  // 5. The prompt (pure). Refuse before spending an AI use if there's
+  //    nothing left to draft.
+  const prompt = buildDraftPrompt({
+    cruise,
+    guidelines: settings?.guidelines ?? "",
+    cruiseNotes: cruise.scheduling_notes,
+    events,
+    roster: crew.map(({ id, name }) => ({ id, name })),
+    onBoard,
+    accepted: acceptedResult.rows.map((row) => ({
+      event_id: row.event_id,
+      crew_member_id: row.crew_member_id,
+      call_offset_minutes: row.call_offset_minutes,
+    })),
+    history: { rows: historyResult.rows, previousCruiseIds },
+  });
+
+  if (prompt.draftEventIds.length === 0) {
+    return {
+      ok: false,
+      message: "Every event already has accepted crew. There is nothing left to draft.",
+    };
+  }
+
+  // 6. The shared daily AI limit, then log this call (it counts even if
+  //    the AI fails, as with extraction).
+  const { count: recentCallCount, error: recentCallError } = await supabase
+    .from("ai_extraction_calls")
+    .select("id", { count: "exact", head: true })
+    .gte("created_at", extractionWindowStart());
+
+  if (recentCallError) {
+    console.error("draftSchedule: rate limit check failed", { cruiseId, recentCallError });
+    return { ok: false, message: "Could not check your AI limit. Please try again." };
+  }
+
+  if (recentCallCount !== null && recentCallCount >= MAX_DAILY_EXTRACTIONS) {
+    return {
+      ok: false,
+      message: `You've reached the limit of ${MAX_DAILY_EXTRACTIONS} AI uses per day. Try again later.`,
+    };
+  }
+
+  const { error: logError } = await supabase
+    .from("ai_extraction_calls")
+    .insert({ kind: "schedule_draft" });
+
+  if (logError) {
+    console.error("draftSchedule: call log insert failed", { cruiseId, logError });
+    return { ok: false, message: "Could not record this AI use. Please try again." };
+  }
+
+  // 7. The AI call. Nothing has been changed yet.
+  let responseText: string;
+  try {
+    const client = createGeminiClientFromEnv();
+    responseText = await client.generateJson({
+      system: prompt.system,
+      user: prompt.user,
+      jsonSchema: DRAFT_JSON_SCHEMA,
+    });
+  } catch (error) {
+    console.error("draftSchedule: model call failed", { cruiseId, error });
+    return { ok: false, message: "The AI service could not be reached. Please try again." };
+  }
+
+  const mapped = mapDraftResponse({
+    responseText,
+    eventAliases: prompt.eventAliases,
+    crewAliases: prompt.crewAliases,
+    draftEventIds: prompt.draftEventIds,
+  });
+
+  if (!mapped.ok) {
+    console.error("draftSchedule: unreadable AI answer", { cruiseId });
+    return { ok: false, message: mapped.message };
+  }
+
+  // 8. Replace: old drafts on the drafted events go, then the new ones go
+  //    in. The status filter means anything accepted since step 4 stays.
+  for (const eventIds of chunk(prompt.draftEventIds, ID_CHUNK_SIZE)) {
+    const { error: deleteError } = await supabase
+      .from("assignments")
+      .delete()
+      .eq("status", "draft")
+      .in("event_id", eventIds);
+
+    if (deleteError) {
+      console.error("draftSchedule: draft delete failed", { cruiseId, deleteError });
+      return {
+        ok: false,
+        message: "Could not replace the previous draft. Please try again.",
+      };
+    }
+  }
+
+  if (mapped.assignments.length > 0) {
+    // status defaults to 'draft', user_id to auth.uid(); ai_reason stays null.
+    const { error: insertError } = await supabase
+      .from("assignments")
+      .insert(mapped.assignments);
+
+    if (insertError) {
+      revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
+
+      // Someone accepted work or deleted an event while the AI was working.
+      if (
+        insertError.code === UNIQUE_VIOLATION ||
+        insertError.code === FOREIGN_KEY_VIOLATION
+      ) {
+        return {
+          ok: false,
+          message:
+            "The schedule changed while the AI was drafting. Accepted work is unchanged; please run the draft again.",
+        };
+      }
+
+      console.error("draftSchedule: insert failed", { cruiseId, insertError });
+      return {
+        ok: false,
+        message:
+          "The draft could not be saved. Accepted work is unchanged; please run the draft again.",
+      };
+    }
+  }
+
+  revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
+
+  return {
+    ok: true,
+    drafted: mapped.assignments.length,
+    skipped: mapped.skipped,
+    unstaffedEvents: mapped.unstaffedEvents,
+  };
+}

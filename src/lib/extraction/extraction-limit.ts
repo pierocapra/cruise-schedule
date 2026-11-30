@@ -1,4 +1,4 @@
-const DEFAULT_DAILY_LIMIT = 20;
+export const DEFAULT_DAILY_LIMIT = 30;
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
