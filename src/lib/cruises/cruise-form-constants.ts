@@ -1,1 +1,1 @@
-export { MAX_ITINERARY_NOTES_CHARS, MAX_SHIP_CHARS, MAX_SCHEDULING_NOTES_CHARS } from "./cruise-schema";
+export { MAX_ITINERARY_NOTES_CHARS, MAX_SHIP_CHARS } from "./cruise-schema";

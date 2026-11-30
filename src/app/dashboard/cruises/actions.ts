@@ -8,12 +8,13 @@ import { cruiseSchema, normalizeCruise } from "@/lib/cruises/cruise-schema";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Scheduling notes are not part of this form: they are edited on the
+// Schedule page (saveSchedulingNotes), so create/update never touch them.
 export type CreateCruiseInput = {
   ship: string;
   start_date: string;
   end_date: string;
   itinerary_notes: string | null;
-  scheduling_notes: string | null;
 };
 
 export type CreateCruiseResult =
@@ -51,7 +52,6 @@ export async function createCruise(
       start_date: cruise.start_date,
       end_date: cruise.end_date,
       itinerary_notes: cruise.itinerary_notes,
-      scheduling_notes: cruise.scheduling_notes,  
     })
     .select("id")
     .single();
@@ -96,6 +96,7 @@ export async function updateCruise(
     };
   }
 
+  // Only the form's own columns: scheduling_notes is left as it is.
   const { data: updated, error: updateError } = await supabase
     .from("cruises")
     .update({
@@ -103,7 +104,6 @@ export async function updateCruise(
       start_date: cruise.start_date,
       end_date: cruise.end_date,
       itinerary_notes: cruise.itinerary_notes,
-      scheduling_notes: cruise.scheduling_notes,
     })
     .eq("id", cruiseId)
     .select("id");
@@ -181,7 +181,7 @@ async function setCruiseArchived(
       ok: false,
       message: archived
         ? "Could not archive this cruise. Please try again."
-        : "Could not restore this cruise. Please try again.",
+        : "Could not restore this cruise. Please try again."
     };
   }
 

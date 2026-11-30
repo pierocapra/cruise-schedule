@@ -480,7 +480,7 @@ export async function extractSourceEvents(
   if (recentCallCount !== null && recentCallCount >= MAX_DAILY_EXTRACTIONS) {
     return {
       ok: false,
-      message: `You've reached the limit of ${MAX_DAILY_EXTRACTIONS} extractions per day. Try again later.`,
+      message: `You've reached the limit of ${MAX_DAILY_EXTRACTIONS} AI uses per day. Try again later.`,
     };
   }
 

@@ -4,7 +4,6 @@ import {
   cruiseSchema,
   MAX_CRUISE_DAYS,
   MAX_ITINERARY_NOTES_CHARS,
-  MAX_SCHEDULING_NOTES_CHARS,
   MAX_SHIP_CHARS,
   normalizeCruise,
 } from "./cruise-schema";
@@ -15,7 +14,6 @@ function validInput(overrides: Partial<Record<string, unknown>> = {}) {
     start_date: "2026-11-07",
     end_date: "2026-11-13",
     itinerary_notes: null,
-    scheduling_notes: null,
     ...overrides,
   };
 }
@@ -123,17 +121,5 @@ describe("normalizeCruise", () => {
       validInput({ itinerary_notes: "  Western Caribbean  " }) as never,
     );
     expect(result.itinerary_notes).toBe("Western Caribbean");
-  });
-
-    it("rejects scheduling notes over the limit", () => {
-    const result = cruiseSchema.safeParse({
-      ...validInput(),
-      scheduling_notes: "x".repeat(MAX_SCHEDULING_NOTES_CHARS + 1),
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("turns blank scheduling notes into null", () => {
-    expect(normalizeCruise({ ...validInput(), scheduling_notes: "   " }).scheduling_notes).toBeNull();
   });
 });

@@ -1,7 +1,6 @@
 import type { CruiseFormValues } from "@/lib/cruises/cruise-form-values";
 import {
   MAX_ITINERARY_NOTES_CHARS,
-  MAX_SCHEDULING_NOTES_CHARS,
   MAX_SHIP_CHARS,
 } from "@/lib/cruises/cruise-form-constants";
 import { Input } from "@/components/ui/input";
@@ -55,22 +54,6 @@ export function CruiseFormFields({ values, onChange }: CruiseFormFieldsProps) {
         placeholder="Itinerary notes (optional)"
         aria-label="Itinerary notes"
       />
-      <div className="space-y-1">
-        <Textarea
-          value={values.scheduling_notes}
-          onChange={(event) => onChange("scheduling_notes", event.target.value)}
-          maxLength={MAX_SCHEDULING_NOTES_CHARS}
-          rows={3}
-          placeholder="Scheduling notes for this cruise (optional)"
-          aria-label="Scheduling notes"
-        />
-        <p className="text-xs text-muted-foreground">
-          Plain words for the AI drafting this cruise&apos;s schedule, e.g. who is
-          unavailable for a show or a one-off staffing change. When you mention
-          someone, write their full name exactly as it appears on the Crew screen.
-          Staffing levels are not checked automatically.
-        </p>
-      </div>
     </>
   );
 }

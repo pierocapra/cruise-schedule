@@ -27,7 +27,6 @@ type CruiseDetailsProps = {
     start_date: string;
     end_date: string;
     itinerary_notes: string | null;
-    scheduling_notes: string | null;
   };
 };
 
@@ -122,12 +121,6 @@ export function CruiseDetails({ cruise }: CruiseDetailsProps) {
         </p>
         {cruise.itinerary_notes && (
           <p className="text-sm text-muted-foreground">{cruise.itinerary_notes}</p>
-        )},
-        {cruise.scheduling_notes && (
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">Scheduling notes:</span>{" "}
-            {cruise.scheduling_notes}
-          </p>
         )}
       </div>
       <Button type="button" variant="ghost" size="sm" onClick={handleEdit}>
