@@ -83,7 +83,8 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
           title="Schedule"
           description="Draft and accept crew calls"
           icon={CalendarDays}
-          tone="muted"
+          tone="primary"
+          href={`/dashboard/cruises/${cruise.id}/schedule`}
         />
         <HubCard
           title="Outputs"

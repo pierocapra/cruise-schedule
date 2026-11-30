@@ -17,6 +17,7 @@ import {
   readRotationHistoryCruises,
 } from "@/lib/scheduling/rotation-history";
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
+import { ModelBusyError } from "@/lib/extraction/model-client";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -276,6 +277,12 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
     });
   } catch (error) {
     console.error("draftSchedule: model call failed", { cruiseId, error });
+    if (error instanceof ModelBusyError) {
+      return {
+        ok: false,
+        message: "The AI service is busy right now. Please try again in a minute.",
+      };
+    }
     return { ok: false, message: "The AI service could not be reached. Please try again." };
   }
 

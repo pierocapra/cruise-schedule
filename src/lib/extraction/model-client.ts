@@ -18,3 +18,14 @@ export type ModelRequest = {
 export interface ModelClient {
   generateJson(request: ModelRequest): Promise<string>;
 }
+
+/**
+ * The provider is overloaded (e.g. HTTP 503) and still was after retrying.
+ * Not the user's fault: callers show a "busy, try again soon" message.
+ */
+export class ModelBusyError extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super("The AI provider is busy.", options);
+    this.name = "ModelBusyError";
+  }
+}
