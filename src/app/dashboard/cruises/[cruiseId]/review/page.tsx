@@ -20,7 +20,7 @@ async function ReviewPageBody({ params }: ReviewPageProps) {
 
 export default function ReviewPage({ params }: ReviewPageProps) {
   return (
-    <main className="mx-auto max-w-6xl space-y-6 p-6">
+    <main className="mx-auto max-w-7xl space-y-6 p-6">
       <Suspense fallback={<p>Loading events…</p>}>
         <ReviewPageBody params={params} />
       </Suspense>

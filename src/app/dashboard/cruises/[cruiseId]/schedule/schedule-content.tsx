@@ -74,60 +74,66 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
   const firstIndex = weekIndex * DAYS_PER_PAGE;
   const visibleDays = overview.days.slice(firstIndex, firstIndex + DAYS_PER_PAGE);
 
-  return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold">Schedule</h1>
-        <p className="text-sm text-muted-foreground">
-          {cruise.ship ?? "No ship set"} · {formatDate(cruise.start_date)} –{" "}
-          {formatDate(cruise.end_date)}
-        </p>
-      </div>
+  const nobodyAssigned = overview.totals.accepted + overview.totals.draft === 0;
 
-      <ScheduleTotals totals={overview.totals} />
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div className="space-y-0.5">
+          <h1 className="text-xl font-semibold">Schedule</h1>
+          <p className="text-sm text-muted-foreground">
+            {cruise.ship ?? "No ship set"} · {formatDate(cruise.start_date)} –{" "}
+            {formatDate(cruise.end_date)}
+          </p>
+        </div>
+        <ScheduleTotals totals={overview.totals} />
+      </header>
 
       <SchedulePanel
         cruiseId={cruise.id}
         initialNotes={cruise.scheduling_notes}
         hasDrafts={overview.totals.draft > 0}
+        startOpen={nobodyAssigned}
       />
 
-      <div className="space-y-3">
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Staffing levels aren&apos;t checked: the app doesn&apos;t know how many people each
-          event needs, so check the crew count on each event. Click an event to see who is on
-          it and their call times.
+      {overview.eventsOutsideDates > 0 && (
+        <p className="text-sm">
+          {overview.eventsOutsideDates === 1
+            ? "1 event falls"
+            : `${overview.eventsOutsideDates} events fall`}{" "}
+          outside the cruise dates and isn&apos;t shown here.{" "}
+          <Link href={`/dashboard/cruises/${cruise.id}/review`} className="underline">
+            Check on Review
+          </Link>
         </p>
+      )}
 
-        {overview.eventsOutsideDates > 0 && (
-          <p className="text-sm">
-            {overview.eventsOutsideDates === 1
-              ? "1 event falls"
-              : `${overview.eventsOutsideDates} events fall`}{" "}
-            outside the cruise dates and isn&apos;t shown here.{" "}
-            <Link href={`/dashboard/cruises/${cruise.id}/review`} className="underline">
-              Check on Review
-            </Link>
+      <section className="space-y-2" aria-label="Calendar">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          {weeks.length > 1 ? (
+            <WeekNav
+              cruiseId={cruise.id}
+              weekIndex={weekIndex}
+              weekCount={weeks.length}
+              firstDay={weeks[weekIndex][0]}
+              lastDay={weeks[weekIndex][weeks[weekIndex].length - 1]}
+            />
+          ) : (
+            <span />
+          )}
+          <p className="text-xs text-muted-foreground">
+            Staffing levels aren&apos;t checked: check the crew count on each event. Click an
+            event for its crew and call times.
           </p>
-        )}
-
-        {weeks.length > 1 && (
-          <WeekNav
-            cruiseId={cruise.id}
-            weekIndex={weekIndex}
-            weekCount={weeks.length}
-            firstDay={weeks[weekIndex][0]}
-            lastDay={weeks[weekIndex][weeks[weekIndex].length - 1]}
-          />
-        )}
+        </div>
 
         <ScheduleCalendar
-          cruiseId={cruiseId}
+          cruiseId={cruise.id}
           days={visibleDays}
           firstDayNumber={firstIndex + 1}
           previews={previews}
         />
-      </div>
+      </section>
     </div>
   );
 }

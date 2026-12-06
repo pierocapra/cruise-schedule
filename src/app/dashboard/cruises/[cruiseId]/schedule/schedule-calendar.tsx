@@ -22,20 +22,20 @@ function EventCard({
   // A <button> may only hold inline content, so the lines are block spans.
   const content = (
     <>
-      <span className="block text-xs tabular-nums text-muted-foreground">
+      <span className="block text-[11px] tabular-nums text-muted-foreground">
         {formatTimes(event.start_time, event.end_time, event.ends_next_day)}
       </span>
-      <span className="block text-sm font-medium leading-snug">{event.title}</span>
-      <span className="flex items-center justify-between gap-2">
+      <span className="block text-xs font-medium leading-snug">{event.title}</span>
+      <span className="flex flex-wrap items-center justify-between gap-x-2">
         <StatusLabel status={summary.status} />
         {summary.crewCount > 0 && (
-          <span className="text-xs text-muted-foreground">{summary.crewCount} crew</span>
+          <span className="text-[11px] text-muted-foreground">{summary.crewCount} crew</span>
         )}
       </span>
     </>
   );
 
-  const cardClass = "w-full space-y-1 rounded-md border bg-card p-2 text-left";
+  const cardClass = "w-full space-y-0.5 rounded-md border bg-card p-1.5 text-left";
 
   if (!preview) {
     return (
@@ -54,7 +54,7 @@ function EventCard({
       >
         {content}
       </button>
-           <EventPreview cruiseId={cruiseId} summary={summary} data={preview} />
+      <EventPreview cruiseId={cruiseId} summary={summary} data={preview} />
     </li>
   );
 }
@@ -71,9 +71,9 @@ function DayColumn({
   previews: Previews;
 }) {
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-lg border p-2">
-      <header className="space-y-1 border-b pb-2">
-        <p className="text-xs text-muted-foreground">Day {dayNumber}</p>
+    <section className="flex min-w-0 flex-col gap-1.5 rounded-lg border p-1.5">
+      <header className="space-y-1 border-b pb-1.5">
+        <p className="text-[11px] text-muted-foreground">Day {dayNumber}</p>
         <h3 className="text-sm font-medium">{formatShortDay(day.date)}</h3>
         {day.status !== "no_events" && <StatusLabel status={day.status} />}
 
@@ -88,7 +88,7 @@ function DayColumn({
       {day.events.length === 0 ? (
         <p className="text-xs text-muted-foreground">No events</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-1.5">
           {day.events.map((summary) => (
             <EventCard
               key={summary.event.id}
@@ -123,10 +123,11 @@ export function ScheduleCalendar({
   }
 
   return (
+    // Fits all seven days on a laptop or wider; scrolls sideways on narrow screens.
     <div className="overflow-x-auto pb-2">
       <div
-        className="grid gap-3"
-        style={{ gridTemplateColumns: `repeat(${days.length}, minmax(10rem, 1fr))` }}
+        className="grid gap-2"
+        style={{ gridTemplateColumns: `repeat(${days.length}, minmax(7.5rem, 1fr))` }}
       >
         {days.map((day, index) => (
           <DayColumn
