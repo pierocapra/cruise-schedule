@@ -16,8 +16,10 @@ import {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function reviewPath(cruiseId: string): string {
-  return `/dashboard/cruises/${cruiseId}/review`;
+// Review edits show on Review, Sources, Schedule and the event pages,
+// so refresh everything under the cruise.
+function revalidateCruise(cruiseId: string) {
+  revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
 }
 
 export type UpdateEventResult =
@@ -85,10 +87,11 @@ export async function updateEvent(
     return { ok: false, message: "Could not save this event. Please try again." };
   }
   
-  // Any edit resets reviewed: a changed row has to be looked at again.
+  // Any edit resets reviewed (a changed row has to be looked at again) and
+  // Ready (the crew was checked against the event as it was).
   const { data: updated, error: updateError } = await supabase
     .from("extracted_events")
-    .update({ ...prepared.fields, reviewed: false })
+    .update({ ...prepared.fields, reviewed: false, crew_ready_at: null })
     .eq("id", existing.id)
     .select("id");
 
@@ -111,7 +114,7 @@ export async function updateEvent(
     return { ok: false, message: "That event could not be found." };
   }
 
-  revalidatePath(reviewPath(cruiseId));
+ revalidateCruise(cruiseId);
   return { ok: true };
 }
 
@@ -177,10 +180,7 @@ export async function deleteEvent(
 
   // Zero rows deleted (double click, stale tab, or not visible to this
   // user) is not an error: the requested end state is already true.
-  revalidatePath(reviewPath(cruiseId));
-  // The Sources page shows "Extract" or "Delete events" depending on
-  // whether a file still has events, so it needs refreshing too.
-  revalidatePath(`/dashboard/cruises/${cruiseId}/files`);
+  revalidateCruise(cruiseId);
   return { ok: true };
  
 }
@@ -315,7 +315,7 @@ export async function addManualEvent(
     return { ok: false, message: "Could not add this event. Please try again." };
   }
 
-  revalidatePath(reviewPath(cruiseId));
+  revalidateCruise(cruiseId);
   return { ok: true };
 }
 
@@ -364,7 +364,7 @@ export async function setEventReviewed(
     return { ok: false, message: "That event could not be found." };
   }
 
-  revalidatePath(reviewPath(cruiseId));
+  revalidateCruise(cruiseId);
   return { ok: true };
 }
 
@@ -425,6 +425,6 @@ export async function approveRemainingEvents(
     return { ok: false, message: "Could not approve these events. Please try again." };
   }
 
-  revalidatePath(reviewPath(cruiseId));
+  revalidateCruise(cruiseId);
   return { ok: true, approved: updated?.length ?? 0 };
 }

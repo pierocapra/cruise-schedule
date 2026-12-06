@@ -49,7 +49,7 @@ export type OnBoardPerson = {
   daysOff: readonly string[]; // YYYY-MM-DD
 };
 
-/** An accepted assignment: sent as fixed, never changed by the draft. */
+/** A call the draft must keep: accepted, or on an event marked Ready. */
 export type FixedAssignment = {
   event_id: string;
   crew_member_id: string;
@@ -65,6 +65,7 @@ export type DraftPromptInput = {
   /** The whole account roster, for replacing names in free text. */
   roster: readonly CrewName[];
   onBoard: readonly OnBoardPerson[];
+  /** Kept as they are (see pickFixedAssignments): their events aren't redrafted. */
   accepted: readonly FixedAssignment[];
   history: {
     rows: readonly RotationHistoryRow[];
@@ -77,7 +78,7 @@ export type DraftPrompt = {
   user: string;
   crewAliases: Map<string, string>; // crew id -> C01
   eventAliases: Map<string, string>; // event id -> E001
-  /** Events with no accepted assignments, in alias order. */
+   /** Events with no fixed assignments, in alias order. */
   draftEventIds: string[];
 };
 

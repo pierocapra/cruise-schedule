@@ -24,7 +24,13 @@ export type ScheduleAssignment = OverviewAssignment & {
   call_offset_minutes: number;
 };
 
-export type ScheduleCrewMember = { id: string; name: string; role: string | null };
+export type ScheduleCrewMember = {
+  id: string;
+  name: string;
+  role: string | null;
+  crew_group: string;
+  deactivated_at: string | null;
+};
 
 export type ScheduleData = {
   cruise: {
@@ -38,6 +44,10 @@ export type ScheduleData = {
   assignments: ScheduleAssignment[];
   /** The whole roster (deactivated people too), for names. */
   crew: ScheduleCrewMember[];
+  /** Crew members on board this cruise. */
+  onBoardIds: ReadonlySet<string>;
+  /** Days off by crew member, as groupDaysOffByMember returns them. */
+  daysOff: ReturnType<typeof groupDaysOffByMember>;
   issues: AssignmentIssue[];
 };
 
@@ -71,7 +81,7 @@ export async function loadSchedule(
       .eq("id", cruiseId)
       .maybeSingle(),
     supabase.from("source_files").select("id").eq("cruise_id", cruiseId),
-    supabase.from("crew_members").select("id, name, role"),
+    supabase.from("crew_members").select("id, name, role, crew_group, deactivated_at"),
     supabase.from("cruise_crew").select("crew_member_id").eq("cruise_id", cruiseId),
     supabase.from("crew_days_off").select("crew_member_id, day").eq("cruise_id", cruiseId),
     fetchAllRows((from, to) =>
@@ -149,10 +159,12 @@ export async function loadSchedule(
       }))
     : [];
 
-  const crew: ScheduleCrewMember[] = (crewResult.data ?? []).map((member) => ({
+    const crew: ScheduleCrewMember[] = (crewResult.data ?? []).map((member) => ({
     id: member.id,
     name: member.name,
     role: member.role,
+    crew_group: member.crew_group,
+    deactivated_at: member.deactivated_at,
   }));
 
   // 4. The validator needs each assignment's event times and reviewed flag.
@@ -169,10 +181,13 @@ export async function loadSchedule(
     });
   }
 
-  const issues = validateAssignments(validatable, {
-    onBoardIds: new Set((onBoardResult.data ?? []).map((row) => row.crew_member_id)),
-    daysOff: groupDaysOffByMember(daysOffResult.data ?? []),
-  });
+  const onBoardIds = new Set((onBoardResult.data ?? []).map((row) => row.crew_member_id));
+  const daysOff = groupDaysOffByMember(daysOffResult.data ?? []);
 
-  return { status: "ok", data: { cruise, events, assignments, crew, issues } };
+  const issues = validateAssignments(validatable, { onBoardIds, daysOff });
+
+  return {
+    status: "ok",
+    data: { cruise, events, assignments, crew, onBoardIds, daysOff, issues },
+  };
 }

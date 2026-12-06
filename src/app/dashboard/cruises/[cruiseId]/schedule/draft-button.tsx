@@ -89,9 +89,10 @@ export function DraftButton({ cruiseId, hasDrafts, disabledReason  }: DraftButto
     <div className="space-y-2">
       {confirming ? (
         <div className="max-w-prose space-y-2 rounded-md border p-3">
-          <p className="text-sm">
+           <p className="text-sm">
             Drafting again replaces the current drafts on events that have no
-            accepted crew. Accepted assignments are kept.
+            accepted crew and aren&apos;t marked Ready. Accepted calls and
+            Ready events are kept as they are.
           </p>
           <div className="flex gap-2">
             <Button type="button" onClick={runDraft} disabled={isPending || Boolean(disabledReason)}>

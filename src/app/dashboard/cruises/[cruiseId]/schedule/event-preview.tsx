@@ -5,7 +5,9 @@ import type { EventSummary } from "@/lib/scheduling/schedule-overview";
 import type { ScheduleEvent } from "./load-schedule";
 import { StatusLabel } from "./status-label";
 
-export type EventPreviewData = {
+import { TextLink } from "@/components/links";
+
+export type EventPreviewData = { 
   event: ScheduleEvent;
   crew: EventCrewMember[];
 };
@@ -26,6 +28,7 @@ function callLabel(member: EventCrewMember): string {
 }
 
 type EventPreviewProps = {
+  cruiseId: string;
   summary: EventSummary;
   data: EventPreviewData;
 };
@@ -35,7 +38,7 @@ type EventPreviewProps = {
  * opened by the event card (popoverTarget), closed by Close, Escape or a
  * click outside.
  */
-export function EventPreview({ summary, data }: EventPreviewProps) {
+export function EventPreview({ cruiseId, summary, data }: EventPreviewProps) {
   const { event, crew } = data;
   const id = eventPreviewId(event.id);
 
@@ -120,6 +123,9 @@ export function EventPreview({ summary, data }: EventPreviewProps) {
             </ul>
           )}
         </section>
+        <TextLink href={`/dashboard/cruises/${cruiseId}/schedule/events/${event.id}`}>
+          Open event →
+        </TextLink>
       </div>
     </div>
   );

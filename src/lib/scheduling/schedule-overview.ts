@@ -111,7 +111,7 @@ function startMinutes(event: OverviewEvent): number | null {
   return event.start_time === null ? null : timeToMinutes(event.start_time);
 }
 
-function compareEvents(a: OverviewEvent, b: OverviewEvent): number {
+export function compareEvents(a: OverviewEvent, b: OverviewEvent): number {
   const aStart = startMinutes(a);
   const bStart = startMinutes(b);
 

@@ -10,17 +10,18 @@ import {
   extractionWindowStart,
 } from "@/lib/extraction/extraction-limit";
 import { createGeminiClientFromEnv } from "@/lib/extraction/gemini-client";
+import { ModelBusyError } from "@/lib/extraction/model-client";
+import { describeIssues, planDayAcceptance } from "@/lib/scheduling/accept-day";
+import { pickFixedAssignments } from "@/lib/scheduling/draft-fixed";
 import { buildDraftPrompt } from "@/lib/scheduling/draft-prompt";
 import { DRAFT_JSON_SCHEMA, mapDraftResponse } from "@/lib/scheduling/draft-response";
 import {
   type RotationHistoryRow,
   readRotationHistoryCruises,
 } from "@/lib/scheduling/rotation-history";
-import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
-import { ModelBusyError } from "@/lib/extraction/model-client";
-import { prepareSchedulingNotes } from "@/lib/scheduling/scheduling-notes";
-import { describeIssues, planDayAcceptance } from "@/lib/scheduling/accept-day";
 import { listDays } from "@/lib/scheduling/schedule-overview";
+import { prepareSchedulingNotes } from "@/lib/scheduling/scheduling-notes";
+import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 
 import { loadSchedule } from "./load-schedule";
 
@@ -59,10 +60,10 @@ export type DraftScheduleResult =
     };
 
 /**
- * Asks the AI for a draft of the whole cruise. Accepted assignments are sent
- * as fixed and never changed; events with no accepted crew get new drafts,
- * replacing their old ones. Nothing is written until the AI's answer has
- * been read and checked.
+ * Asks the AI for a draft of the whole cruise. Accepted calls, and every call
+ * on an event marked Ready, are sent as fixed and never changed; the other
+ * events get new drafts, replacing their old ones. Nothing is written until
+ * the AI's answer has been read and checked.
  */
 export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResult> {
   if (typeof cruiseId !== "string" || !UUID_PATTERN.test(cruiseId)) {
@@ -120,7 +121,7 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
           supabase
             .from("extracted_events")
             .select(
-              "id, event_date, start_time, end_time, ends_next_day, venue, type, title, notes, reviewed",
+              "id, event_date, start_time, end_time, ends_next_day, venue, type, title, notes, reviewed, crew_ready_at",
             )
             .in("source_file_id", sourceIds)
             .order("id")
@@ -175,7 +176,8 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
     };
   }
 
-  // 4. Accepted assignments (fixed) and rotation history, both paged.
+  // 4. The cruise's calls (the fixed ones are picked from these) and
+  //    rotation history, both paged.
   const settings = settingsResult.data;
   const previousCruises = pickPreviousCruises(
     cruises,
@@ -184,14 +186,13 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
   );
   const previousCruiseIds = previousCruises.map((previous) => previous.id);
 
-  const [acceptedResult, historyResult] = await Promise.all([
+  const [assignmentsResult, historyResult] = await Promise.all([
     fetchAllRows((from, to) =>
       supabase
         .from("assignments")
         .select(
-          "id, event_id, crew_member_id, call_offset_minutes, extracted_events!inner(source_files!inner(cruise_id))",
+          "id, event_id, crew_member_id, call_offset_minutes, status, extracted_events!inner(source_files!inner(cruise_id))",
         )
-        .eq("status", "accepted")
         .eq("extracted_events.source_files.cruise_id", cruiseId)
         .order("id")
         .range(from, to),
@@ -210,14 +211,20 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
         ),
   ]);
 
-  if (!acceptedResult.ok || !historyResult.ok) {
+  if (!assignmentsResult.ok || !historyResult.ok) {
     console.error("draftSchedule: assignments/history load failed", {
       cruiseId,
-      acceptedError: acceptedResult.ok ? null : acceptedResult.error,
+      assignmentsError: assignmentsResult.ok ? null : assignmentsResult.error,
       historyError: historyResult.ok ? null : historyResult.error,
     });
     return { ok: false, message: GENERIC_FAILURE };
   }
+
+  // Accepted calls, plus every call on an event the manager marked Ready.
+  const readyEventIds = new Set(
+    events.filter((event) => event.crew_ready_at !== null).map((event) => event.id),
+  );
+  const fixed = pickFixedAssignments(assignmentsResult.rows, readyEventIds);
 
   // 5. The prompt (pure). Refuse before spending an AI use if there's
   //    nothing left to draft.
@@ -228,18 +235,15 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
     events,
     roster: crew.map(({ id, name }) => ({ id, name })),
     onBoard,
-    accepted: acceptedResult.rows.map((row) => ({
-      event_id: row.event_id,
-      crew_member_id: row.crew_member_id,
-      call_offset_minutes: row.call_offset_minutes,
-    })),
+    accepted: fixed,
     history: { rows: historyResult.rows, previousCruiseIds },
   });
 
   if (prompt.draftEventIds.length === 0) {
     return {
       ok: false,
-      message: "Every event already has accepted crew. There is nothing left to draft.",
+      message:
+        "Every event already has accepted crew or is marked Ready. There is nothing left to draft.",
     };
   }
 
@@ -304,7 +308,9 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
   }
 
   // 8. Replace: old drafts on the drafted events go, then the new ones go
-  //    in. The status filter means anything accepted since step 4 stays.
+  //    in. Fixed events (accepted or Ready) aren't in draftEventIds, so
+  //    their calls are untouched; the status filter keeps anything accepted
+  //    since step 4.
   for (const eventIds of chunk(prompt.draftEventIds, ID_CHUNK_SIZE)) {
     const { error: deleteError } = await supabase
       .from("assignments")

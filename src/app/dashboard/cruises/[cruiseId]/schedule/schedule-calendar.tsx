@@ -8,7 +8,15 @@ import { StatusLabel } from "./status-label";
 
 type Previews = ReadonlyMap<string, EventPreviewData>;
 
-function EventCard({ summary, preview }: { summary: EventSummary; preview?: EventPreviewData }) {
+function EventCard({
+  cruiseId,
+  summary,
+  preview,
+}: {
+  cruiseId: string;
+  summary: EventSummary;
+  preview?: EventPreviewData;
+}) {
   const { event } = summary;
 
   // A <button> may only hold inline content, so the lines are block spans.
@@ -46,7 +54,7 @@ function EventCard({ summary, preview }: { summary: EventSummary; preview?: Even
       >
         {content}
       </button>
-      <EventPreview summary={summary} data={preview} />
+           <EventPreview cruiseId={cruiseId} summary={summary} data={preview} />
     </li>
   );
 }
@@ -84,6 +92,7 @@ function DayColumn({
           {day.events.map((summary) => (
             <EventCard
               key={summary.event.id}
+              cruiseId={cruiseId}
               summary={summary}
               preview={previews.get(summary.event.id)}
             />

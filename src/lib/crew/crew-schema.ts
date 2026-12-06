@@ -1,8 +1,14 @@
 import { z } from "zod";
+import { CREW_GROUP_LABELS } from "./crew-labels";
 
 // Keep in sync with crew_members_group_check in the database.
 export const CREW_GROUPS = ["cast", "band", "tech"] as const;
 export type CrewGroup = (typeof CREW_GROUPS)[number];
+
+/** The label for a group from the database; anything unexpected shown as is. */
+export function crewGroupLabel(group: string): string {
+  return (CREW_GROUP_LABELS as Record<string, string>)[group] ?? group;
+}
 
 // Keep in sync with the crew_members_*_length checks in the database.
 export const MAX_CREW_NAME_CHARS = 100;
