@@ -1,6 +1,7 @@
 import { formatTimes } from "@/lib/extraction/event-format";
 import type { DaySummary, EventSummary } from "@/lib/scheduling/schedule-overview";
 
+import { AcceptDayButton } from "./accept-day-button";
 import { formatShortDay } from "./day-format";
 import { EventPreview, eventPreviewId, type EventPreviewData } from "./event-preview";
 import { StatusLabel } from "./status-label";
@@ -51,10 +52,12 @@ function EventCard({ summary, preview }: { summary: EventSummary; preview?: Even
 }
 
 function DayColumn({
+  cruiseId,
   day,
   dayNumber,
   previews,
 }: {
+  cruiseId: string;
   day: DaySummary;
   dayNumber: number;
   previews: Previews;
@@ -65,6 +68,13 @@ function DayColumn({
         <p className="text-xs text-muted-foreground">Day {dayNumber}</p>
         <h3 className="text-sm font-medium">{formatShortDay(day.date)}</h3>
         {day.status !== "no_events" && <StatusLabel status={day.status} />}
+
+        {/* No drafts, no button: there's nothing to accept. */}
+        {day.draftCount > 0 && (
+          <div className="pt-1">
+            <AcceptDayButton cruiseId={cruiseId} day={day.date} blocked={day.hasError} />
+          </div>
+        )}
       </header>
 
       {day.events.length === 0 ? (
@@ -85,6 +95,7 @@ function DayColumn({
 }
 
 type ScheduleCalendarProps = {
+  cruiseId: string;
   days: DaySummary[];
   /** Day number of the first column within the cruise (Day 1 = first day). */
   firstDayNumber: number;
@@ -92,7 +103,12 @@ type ScheduleCalendarProps = {
   previews: Previews;
 };
 
-export function ScheduleCalendar({ days, firstDayNumber, previews }: ScheduleCalendarProps) {
+export function ScheduleCalendar({
+  cruiseId,
+  days,
+  firstDayNumber,
+  previews,
+}: ScheduleCalendarProps) {
   if (days.length === 0) {
     return <p className="text-sm text-muted-foreground">This cruise has no days to show.</p>;
   }
@@ -106,6 +122,7 @@ export function ScheduleCalendar({ days, firstDayNumber, previews }: ScheduleCal
         {days.map((day, index) => (
           <DayColumn
             key={day.date}
+            cruiseId={cruiseId}
             day={day}
             dayNumber={firstDayNumber + index}
             previews={previews}

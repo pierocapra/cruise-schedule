@@ -19,6 +19,10 @@ import {
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 import { ModelBusyError } from "@/lib/extraction/model-client";
 import { prepareSchedulingNotes } from "@/lib/scheduling/scheduling-notes";
+import { describeIssues, planDayAcceptance } from "@/lib/scheduling/accept-day";
+import { listDays } from "@/lib/scheduling/schedule-overview";
+
+import { loadSchedule } from "./load-schedule";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -406,4 +410,123 @@ export async function saveSchedulingNotes(
 
   revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
   return { ok: true, notes: prepared.notes };
+}
+
+const ACCEPT_FAILURE = "Could not accept the day. Please try again.";
+
+export type AcceptDayInput = {
+  cruiseId: string;
+  /** YYYY-MM-DD, a day of this cruise. */
+  day: string;
+  /** Only this person's calls (the person page); omit for everyone. */
+  crewMemberId?: string;
+  /** The manager has seen the warnings and chose "Accept anyway". */
+  acknowledgeWarnings?: boolean;
+};
+
+export type AcceptDayResult =
+  | { status: "accepted"; accepted: number }
+  | { status: "needs_confirm"; warnings: string[] }
+  | { status: "blocked"; message: string; problems: string[] }
+  | { status: "nothing"; message: string }
+  | { status: "error"; message: string };
+
+/**
+ * Accepts a day's draft calls, for everyone or one person. Errors block;
+ * warnings are returned for confirmation unless already acknowledged.
+ * Only calls that are still drafts at the moment of writing are changed.
+ */
+export async function acceptDay(input: AcceptDayInput): Promise<AcceptDayResult> {
+  // 1. Inputs. Server actions can be called with anything, so check shapes.
+  if (typeof input !== "object" || input === null) {
+    return { status: "error", message: "Invalid request." };
+  }
+
+  const { cruiseId, day, crewMemberId } = input;
+  const acknowledgeWarnings = input.acknowledgeWarnings === true;
+
+  if (typeof cruiseId !== "string" || !UUID_PATTERN.test(cruiseId)) {
+    return { status: "error", message: "Invalid cruise id." };
+  }
+  if (typeof day !== "string") {
+    return { status: "error", message: "Invalid day." };
+  }
+  if (
+    crewMemberId !== undefined &&
+    (typeof crewMemberId !== "string" || !UUID_PATTERN.test(crewMemberId))
+  ) {
+    return { status: "error", message: "Invalid crew member id." };
+  }
+
+  const { supabase } = await requireUser();
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { status: "error", message: "Your session has expired. Please sign in again." };
+  }
+
+  // 2. The same data and issues the Schedule page shows.
+  const loaded = await loadSchedule(supabase, cruiseId);
+
+  if (loaded.status === "not_found") {
+    return { status: "error", message: "That cruise could not be found." };
+  }
+  if (loaded.status === "error") {
+    console.error("acceptDay: load failed", { cruiseId, error: loaded.error });
+    return { status: "error", message: ACCEPT_FAILURE };
+  }
+
+  const { cruise, events, assignments, crew, issues } = loaded.data;
+
+  // listDays only returns real dates, so this also rejects "2026-02-30" etc.
+  if (!listDays(cruise.start_date, cruise.end_date).includes(day)) {
+    return { status: "error", message: "That day is not part of this cruise." };
+  }
+
+  // 3. What would accepting do?
+  const plan = planDayAcceptance({ day, crewMemberId, events, assignments, issues });
+  const nameById = new Map(crew.map((member) => [member.id, member.name] as const));
+
+  if (plan.kind === "nothing") {
+    // Usually a stale page (accepted in another tab): refresh it.
+    revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
+    return { status: "nothing", message: "There are no draft calls left to accept on this day." };
+  }
+
+  if (plan.kind === "blocked") {
+    return {
+      status: "blocked",
+      message: "Fix the problem first, then accept the day.",
+      problems: describeIssues(plan.errors, nameById),
+    };
+  }
+
+  if (plan.kind === "needs_confirm" && !acknowledgeWarnings) {
+    return { status: "needs_confirm", warnings: describeIssues(plan.warnings, nameById) };
+  }
+
+  // 4. Write. The status filter means a call edited back to draft is fine,
+  //    and one already accepted elsewhere is simply not counted.
+  let accepted = 0;
+
+  for (const ids of chunk(plan.assignmentIds, ID_CHUNK_SIZE)) {
+    const { data: updated, error: updateError } = await supabase
+      .from("assignments")
+      .update({ status: "accepted" })
+      .eq("status", "draft")
+      .in("id", ids)
+      .select("id");
+
+    if (updateError) {
+      console.error("acceptDay: update failed", { cruiseId, day, updateError });
+      // Earlier chunks may have saved: refresh so the page shows the truth.
+      revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
+      return { status: "error", message: ACCEPT_FAILURE };
+    }
+
+    accepted += updated?.length ?? 0;
+  }
+
+  revalidatePath(`/dashboard/cruises/${cruiseId}`, "layout");
+  return { status: "accepted", accepted };
 }

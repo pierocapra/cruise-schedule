@@ -122,6 +122,7 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
         )}
 
         <ScheduleCalendar
+          cruiseId={cruiseId}
           days={visibleDays}
           firstDayNumber={firstIndex + 1}
           previews={previews}
