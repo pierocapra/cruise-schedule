@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/lib/auth";
 import { isValidCallOffset, suggestCallOffset } from "@/lib/scheduling/call-offset";
+import { prepareEventNotes } from "@/lib/extraction/event-notes"; 
 
 type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
@@ -275,6 +276,54 @@ export async function setEventReady(
 
   if (updateError) {
     console.error("setEventReady: update failed", { cruiseId, eventId, updateError });
+    return { ok: false, message: GENERIC_FAILURE };
+  }
+
+  revalidateCruise(cruiseId);
+  return { ok: true };
+}
+
+// 23514 = check_violation: the database's own length rule.
+const CHECK_VIOLATION = "23514";
+
+/**
+ * Saves only the event's notes. Nothing else changes: calls stay as they
+ * are, the event stays reviewed, Ready stays set.
+ */
+export async function updateEventNotes(
+  cruiseId: string,
+  eventId: string,
+  text: string,
+): Promise<EventCrewResult> {
+  if (!isUuid(cruiseId) || !isUuid(eventId)) {
+    return { ok: false, message: "Invalid request." };
+  }
+
+  const prepared = prepareEventNotes(text);
+  if (!prepared.ok) return prepared;
+
+  const supabase = await signedInClient();
+  if (!supabase) return { ok: false, message: SESSION_EXPIRED };
+
+  const { data: event, error: findError } = await findEventInCruise(supabase, cruiseId, eventId);
+  if (findError) {
+    console.error("updateEventNotes: load failed", { cruiseId, eventId, findError });
+    return { ok: false, message: GENERIC_FAILURE };
+  }
+  if (!event) {
+    return { ok: false, message: "That event could not be found." };
+  }
+
+  const { error: updateError } = await supabase
+    .from("extracted_events")
+    .update({ notes: prepared.notes })
+    .eq("id", eventId);
+
+  if (updateError) {
+    console.error("updateEventNotes: update failed", { cruiseId, eventId, updateError });
+    if (updateError.code === CHECK_VIOLATION) {
+      return { ok: false, message: "These notes are too long to save." };
+    }
     return { ok: false, message: GENERIC_FAILURE };
   }
 

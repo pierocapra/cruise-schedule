@@ -35,6 +35,8 @@ import { AddCrewButton, ReadyButton, RemoveCrewButton } from "./crew-buttons";
 
 import { CallTimeSelect } from "./call-time-select";
 
+import { EventNotes } from "./event-notes";
+
 const navLinkClass = "rounded-md border px-2 py-1 text-sm hover:bg-muted";
 
 function count(n: number, one: string, many: string): string {
@@ -340,14 +342,10 @@ export async function EventContent({ params }: EventContentProps) {
                 <p className="text-sm">{event.venue}</p>
               </div>
             )}
-            {event.notes && (
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Notes</p>
-                <p className="whitespace-pre-line text-sm">{event.notes}</p>
-              </div>
-            )}
             <TextLink href={`/dashboard/cruises/${cruise.id}/review`}>Edit on Review →</TextLink>
           </section>
+
+          <EventNotes cruiseId={cruise.id} eventId={event.id} notes={event.notes} />
 
           <section className="space-y-2 rounded-lg border p-4 text-sm">
             <h2 className="text-xs font-medium text-muted-foreground">Checks</h2>

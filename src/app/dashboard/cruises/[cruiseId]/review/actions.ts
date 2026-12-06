@@ -13,6 +13,8 @@ import {
   MANUAL_SOURCE_NAME,
 } from "@/lib/extraction/manual-source";
 
+import { changesSchedule } from "@/lib/extraction/event-change";
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -48,11 +50,14 @@ export async function updateEvent(
     };
   }
 
-  // Load the stored row: its department and snippet are not editable, so
-  // they come from here. RLS means another user's id returns null.
+  // Load the stored row: department and snippet are not editable, so they
+  // come from here; the schedule fields tell us whether the edit changes
+  // the event or only its notes. RLS means another user's id returns null.
   const { data: existing, error: loadError } = await supabase
     .from("extracted_events")
-    .select("id, department, source_snippet")
+    .select(
+      "id, department, source_snippet, event_date, start_time, end_time, ends_next_day, venue, type, title",
+    )
     .eq("id", eventId)
     .maybeSingle();
 
@@ -72,26 +77,35 @@ export async function updateEvent(
     return prepared;
   }
 
-    // Decision 6: editing an event sets its assignments back to draft, so
-  // anything already accepted has to be accepted again. Runs before the
-  // event update: if this fails nothing has changed; if the event update
-  // fails afterwards, the only effect is drafts that need accepting again.
-  const { error: resetError } = await supabase
-    .from("assignments")
-    .update({ status: "draft" })
-    .eq("event_id", existing.id)
-    .eq("status", "accepted");
+  // Decided: a notes-only edit changes nothing else. Anything that changes
+  // what, when or where the event is resets it (decision 6).
+  const scheduleChanged = changesSchedule(existing, prepared.fields);
 
-  if (resetError) {
-    console.error("updateEvent: assignment reset failed", { eventId, resetError });
-    return { ok: false, message: "Could not save this event. Please try again." };
+  if (scheduleChanged) {
+    // Accepted calls go back to draft. Runs before the event update: if this
+    // fails nothing has changed; if the event update fails afterwards, the
+    // only effect is drafts that need accepting again.
+    const { error: resetError } = await supabase
+      .from("assignments")
+      .update({ status: "draft" })
+      .eq("event_id", existing.id)
+      .eq("status", "accepted");
+
+    if (resetError) {
+      console.error("updateEvent: assignment reset failed", { eventId, resetError });
+      return { ok: false, message: "Could not save this event. Please try again." };
+    }
   }
-  
-  // Any edit resets reviewed (a changed row has to be looked at again) and
-  // Ready (the crew was checked against the event as it was).
+
+  // A changed event has to be reviewed again, and its crew checked again
+  // (Ready). Notes only: saved as they are.
   const { data: updated, error: updateError } = await supabase
     .from("extracted_events")
-    .update({ ...prepared.fields, reviewed: false, crew_ready_at: null })
+    .update(
+      scheduleChanged
+        ? { ...prepared.fields, reviewed: false, crew_ready_at: null }
+        : { ...prepared.fields },
+    )
     .eq("id", existing.id)
     .select("id");
 
@@ -114,7 +128,7 @@ export async function updateEvent(
     return { ok: false, message: "That event could not be found." };
   }
 
- revalidateCruise(cruiseId);
+  revalidateCruise(cruiseId);
   return { ok: true };
 }
 
