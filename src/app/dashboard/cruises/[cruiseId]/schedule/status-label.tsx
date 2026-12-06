@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 // Agreed: a dot and a word, always (never colour alone).
 const STATUS_STYLES: Record<DayStatus, { label: string; dot: string }> = {
   accepted: { label: "Accepted", dot: "bg-emerald-500" },
+  ready: { label: "Ready", dot: "bg-sky-500" },
   draft: { label: "Draft", dot: "bg-zinc-400" },
   problem: { label: "Problem", dot: "bg-red-500" },
   no_crew: { label: "No crew", dot: "bg-amber-500" },

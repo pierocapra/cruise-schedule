@@ -113,7 +113,7 @@ export async function loadSchedule(
           supabase
             .from("extracted_events")
             .select(
-              "id, title, event_date, start_time, end_time, ends_next_day, venue, notes, reviewed",
+              "id, title, event_date, start_time, end_time, ends_next_day, venue, notes, reviewed, crew_ready_at",
             )
             .in("source_file_id", sourceIds)
             .order("id")
@@ -135,6 +135,7 @@ export async function loadSchedule(
     venue: row.venue,
     notes: row.notes,
     reviewed: row.reviewed,
+    crew_ready_at: row.crew_ready_at,
   }));
 
   const assignments: ScheduleAssignment[] = assignmentsResult.ok

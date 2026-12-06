@@ -10,7 +10,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export type AssignmentStatus = "draft" | "accepted";
 
 /** Worst first: a problem outranks everything, accepted is the all-clear. */
-export type EventStatus = "problem" | "no_crew" | "draft" | "accepted";
+export type EventStatus = "problem" | "no_crew" | "draft" | "ready" | "accepted";
 
 /** A day can also have nothing on it at all. */
 export type DayStatus = EventStatus | "no_events";
@@ -23,6 +23,8 @@ export type OverviewEvent = {
   start_time: string | null;
   end_time: string | null;
   ends_next_day: boolean;
+  /** Set when the manager marked the crew as checked; missing = not ready. */
+  crew_ready_at?: string | null;
 };
 
 export type OverviewAssignment = {
@@ -134,7 +136,7 @@ function summarizeEvent(
   } else if (assignments.some((a) => problemAssignmentIds.has(a.id))) {
     status = "problem";
   } else if (draftCount > 0) {
-    status = "draft";
+    status = event.crew_ready_at ? "ready" : "draft";
   } else {
     status = "accepted";
   }
@@ -147,6 +149,7 @@ function dayStatus(events: readonly EventSummary[], hasIssues: boolean): DayStat
   if (events.length === 0) return "no_events";
   if (events.some((e) => e.status === "no_crew")) return "no_crew";
   if (events.some((e) => e.status === "draft")) return "draft";
+  if (events.some((e) => e.status === "ready")) return "ready";
   return "accepted";
 }
 
