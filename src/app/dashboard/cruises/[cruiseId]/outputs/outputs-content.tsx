@@ -157,7 +157,12 @@ export async function OutputsContent({ params, searchParams }: OutputsContentPro
         {wholeCruise ? "Every day of the cruise, one after the other" : "For your crew group chat"}
       </p>
     </div>
-    <MessageActions text={sheetText} subject="the call sheet" whatsApp={!wholeCruise} />
+    <MessageActions
+        text={sheetText}
+        subject="the call sheet"
+        whatsApp={!wholeCruise}
+        pdfHref={`/dashboard/cruises/${cruise.id}/outputs/call-sheet?day=${wholeCruise ? "all" : selectedDay}`}
+    />
   </div>
   {wholeCruise ? (
     <details>
