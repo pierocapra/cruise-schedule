@@ -110,6 +110,8 @@ export async function OutputsContent({ params, searchParams }: OutputsContentPro
   const week = Math.floor(cruiseDays.indexOf(selectedDay) / DAYS_PER_PAGE) + 1;
   const schedulePath = `/dashboard/cruises/${cruise.id}/schedule`;
   const scheduleHref = wholeCruise ? schedulePath : `${schedulePath}?week=${week}`;
+  const outputsPath = `/dashboard/cruises/${cruise.id}/outputs`;
+  const dayParam = wholeCruise ? "all" : selectedDay;
 
   return (
     <div className="space-y-6">
@@ -161,7 +163,7 @@ export async function OutputsContent({ params, searchParams }: OutputsContentPro
         text={sheetText}
         subject="the call sheet"
         whatsApp={!wholeCruise}
-        pdfHref={`/dashboard/cruises/${cruise.id}/outputs/call-sheet?day=${wholeCruise ? "all" : selectedDay}`}
+       pdfHref={`${outputsPath}/call-sheet?day=${dayParam}`}
     />
   </div>
   {wholeCruise ? (
@@ -207,6 +209,7 @@ export async function OutputsContent({ params, searchParams }: OutputsContentPro
                     text={message.text}
                     subject={message.name}
                     whatsApp={!wholeCruise}
+                    pdfHref={`${outputsPath}/person/${message.id}?day=${dayParam}`}
                   />
                 </div>
                 <details>
