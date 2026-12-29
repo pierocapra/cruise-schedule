@@ -2,6 +2,7 @@ import { formatEventDate, formatTimes } from "@/lib/extraction/event-format";
 import type { EventCrewMember } from "@/lib/scheduling/event-crew";
 import type { EventSummary } from "@/lib/scheduling/schedule-overview";
 
+import { ReadyButton } from "./events/[eventId]/crew-buttons";
 import type { ScheduleEvent } from "./load-schedule";
 import { StatusLabel } from "./status-label";
 
@@ -127,9 +128,19 @@ export function EventPreview({ cruiseId, summary, data }: EventPreviewProps) {
             </ul>
           )}
         </section>
-        <TextLink href={`/dashboard/cruises/${cruiseId}/schedule/events/${event.id}`}>
-          Open event →
-        </TextLink>
+        <footer className="flex items-center justify-between gap-4 border-t pt-4">
+          <TextLink href={`/dashboard/cruises/${cruiseId}/schedule/events/${event.id}`}>
+            Open event →
+          </TextLink>
+          {/* Ready only matters while there are drafts to check. */}
+          {crew.some((member) => member.status === "draft") && (
+            <ReadyButton
+              cruiseId={cruiseId}
+              eventId={event.id}
+              ready={Boolean(event.crew_ready_at)}
+            />
+          )}
+        </footer>
       </div>
     </div>
   );
