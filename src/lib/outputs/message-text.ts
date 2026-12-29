@@ -102,7 +102,10 @@ export function callSheetText(day: PublishedDay): string {
   ].join("\n\n");
 }
 
-/** Opens WhatsApp with the message written; the sender picks who gets it. */
+/**
+ * Opens WhatsApp with the message written; the sender picks who gets it.
+ * Not the shorter wa.me: it redirects here and breaks the emoji on the way.
+ */
 export function whatsAppLink(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
 }

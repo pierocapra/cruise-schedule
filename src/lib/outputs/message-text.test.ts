@@ -182,7 +182,9 @@ describe("personCruiseText", () => {
 
 describe("whatsAppLink", () => {
   it("encodes line breaks, symbols and emoji", () => {
-    expect(whatsAppLink("*Hi*\nR&B")).toBe("https://wa.me/?text=*Hi*%0AR%26B");
-    expect(decodeURIComponent(whatsAppLink("📋 Hi"))).toBe("https://wa.me/?text=📋 Hi");
+    expect(whatsAppLink("*Hi*\nR&B")).toBe("https://api.whatsapp.com/send?text=*Hi*%0AR%26B");
+    expect(decodeURIComponent(whatsAppLink("📋 Hi"))).toBe(
+      "https://api.whatsapp.com/send?text=📋 Hi",
+    );
   });
 });
