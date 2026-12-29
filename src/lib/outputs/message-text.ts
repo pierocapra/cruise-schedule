@@ -3,6 +3,17 @@ import { formatTimes } from "../extraction/event-format";
 import type { CallTime } from "../scheduling/event-crew";
 import type { PersonDayOutput, PublishedDay, PublishedEvent } from "./published-schedule";
 
+/** One emoji per kind of line, always the same, so crew learn to scan for them. */
+const ICON = {
+  date: "📅",
+  call: "🔔",
+  time: "🕒",
+  venue: "📍",
+  note: "📝",
+  dayOff: "🌴",
+  pending: "⏳",
+} as const;
+
 /** WhatsApp bold. A * inside the text would end the bold early, so it is removed. */
 function bold(text: string): string {
   return `*${text.replaceAll("*", "").trim()}*`;
@@ -13,20 +24,26 @@ function callLabel(call: CallTime | null): string {
   return call.dayBefore ? `${call.time} (day before)` : call.time;
 }
 
-/** "10:00–11:00 · Theatre"; empty when the event has neither. */
-function eventDetails(event: PublishedEvent): string {
-  const hasTime = event.start_time !== null || event.end_time !== null;
-  const times = hasTime
-    ? formatTimes(event.start_time, event.end_time, event.ends_next_day)
-    : null;
-  return [times, event.venue].filter(Boolean).join(" · ");
+/** "10:00–11:00", or null when the event has no times. */
+function eventTimes(event: PublishedEvent): string | null {
+  if (event.start_time === null && event.end_time === null) return null;
+  return formatTimes(event.start_time, event.end_time, event.ends_next_day);
+}
+
+function noteLines(event: PublishedEvent): string[] {
+  const notes = event.notes?.trim();
+  return notes ? [`${ICON.note} Note: ${notes}`] : [];
 }
 
 /** The lines under an event's title: when and where, then the note. */
 function detailLines(event: PublishedEvent): string[] {
-  const details = eventDetails(event);
-  const notes = event.notes?.trim();
-  return [...(details ? [details] : []), ...(notes ? [`Note: ${notes}`] : [])];
+  const times = eventTimes(event);
+  const details = [
+    times && `${ICON.time} ${times}`,
+    event.venue && `${ICON.venue} ${event.venue}`,
+  ].filter(Boolean);
+
+  return [...(details.length > 0 ? [details.join("  ")] : []), ...noteLines(event)];
 }
 
 /**
@@ -34,18 +51,18 @@ function detailLines(event: PublishedEvent): string[] {
  * are drafts: the person may well be working, it just isn't final yet.
  */
 function emptyDayText(day: { dayOff?: boolean; draftCount: number }): string {
-  if (day.draftCount > 0) return "To be confirmed";
-  return day.dayOff ? "Day off" : "No calls";
+  if (day.draftCount > 0) return `${ICON.pending} To be confirmed`;
+  return day.dayOff ? `${ICON.dayOff} Day off` : "No calls";
 }
 
 /** One person's message for one day. */
 export function personDayText(person: PersonDayOutput, date: string): string {
   const blocks = person.calls.map(({ event, call }) =>
-    [`${bold(callLabel(call))} ${event.title}`, ...detailLines(event)].join("\n"),
+    [`${ICON.call} ${bold(callLabel(call))} ${event.title}`, ...detailLines(event)].join("\n"),
   );
 
   return [
-    bold(`${person.name} · ${formatShortDay(date)}`),
+    `${ICON.date} ${bold(`${person.name} · ${formatShortDay(date)}`)}`,
     ...(blocks.length > 0 ? blocks : [emptyDayText(person)]),
   ].join("\n\n");
 }
@@ -61,17 +78,17 @@ export function personCruiseText(days: readonly PublishedDay[], crewMemberId: st
     name = person.name;
 
     const lines = person.calls.flatMap(({ event, call }) => {
-      const details = eventDetails(event);
-      const notes = event.notes?.trim();
+      // One line per call, so the times and venue stay plain.
+      const details = [eventTimes(event), event.venue].filter(Boolean).join(" · ");
       return [
-        `${callLabel(call)} ${event.title}${details ? ` (${details})` : ""}`,
-        ...(notes ? [`Note: ${notes}`] : []),
+        `${ICON.call} ${callLabel(call)} ${event.title}${details ? ` (${details})` : ""}`,
+        ...noteLines(event),
       ];
     });
 
     blocks.push(
       [
-        bold(formatShortDay(day.date)),
+        `${ICON.date} ${bold(formatShortDay(day.date))}`,
         ...(lines.length > 0 ? lines : [emptyDayText(person)]),
       ].join("\n"),
     );
@@ -99,12 +116,12 @@ export function callSheetText(day: PublishedDay): string {
     return [
       bold(event.title),
       ...detailLines(event),
-      ...[...namesByCall].map(([label, names]) => `${label}: ${names.join(", ")}`),
+      ...[...namesByCall].map(([label, names]) => `${ICON.call} ${label}: ${names.join(", ")}`),
     ].join("\n");
   });
 
   return [
-    bold(`Call sheet · ${formatShortDay(day.date)}`),
+   bold(`Call sheet · ${formatShortDay(day.date)}`),
     ...(blocks.length > 0 ? blocks : [emptyDayText(day)]),
   ].join("\n\n");
 }

@@ -102,6 +102,7 @@ export async function OutputsContent({ params, searchParams }: OutputsContentPro
     daysOff,
   });
   const messages = listMessages(days, wholeCruise);
+  const sheetText = days.map(callSheetText).join("\n\n\n");
 
   const draftCount = days.reduce((sum, day) => sum + day.draftCount, 0);
   const eventsLeftOut = days.flatMap((day) => day.eventsLeftOut);
@@ -148,18 +149,27 @@ export async function OutputsContent({ params, searchParams }: OutputsContentPro
         </div>
       )}
 
-      {!wholeCruise && (
-        <section className="space-y-3 rounded-lg border p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold">Call sheet for everyone</h2>
-              <p className="text-xs text-muted-foreground">For your crew group chat</p>
-            </div>
-            <MessageActions text={callSheetText(days[0])} subject="the call sheet" whatsApp />
-          </div>
-          <pre className={messageClass}>{callSheetText(days[0])}</pre>
-        </section>
-      )}
+     <section className="space-y-3 rounded-lg border p-4">
+  <div className="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 className="text-base font-semibold">Call sheet for everyone</h2>
+      <p className="text-xs text-muted-foreground">
+        {wholeCruise ? "Every day of the cruise, one after the other" : "For your crew group chat"}
+      </p>
+    </div>
+    <MessageActions text={sheetText} subject="the call sheet" whatsApp={!wholeCruise} />
+  </div>
+  {wholeCruise ? (
+    <details>
+      <summary className="w-fit cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+        Show message
+      </summary>
+      <pre className={`mt-2 ${messageClass}`}>{sheetText}</pre>
+    </details>
+  ) : (
+    <pre className={messageClass}>{sheetText}</pre>
+  )}
+</section>
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Individual schedules</h2>
