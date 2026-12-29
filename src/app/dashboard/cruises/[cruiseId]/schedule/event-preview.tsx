@@ -94,7 +94,11 @@ export function EventPreview({ cruiseId, summary, data }: EventPreviewProps) {
                 <li key={member.assignmentId} className="space-y-1 py-2">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="text-sm">
-                      <span className="font-medium">{member.name}</span>
+                      <TextLink
+                        href={`/dashboard/cruises/${cruiseId}/schedule/people/${member.crewMemberId}`}
+                      >
+                        {member.name}
+                      </TextLink>
                       {member.role && (
                         <span className="text-muted-foreground"> · {member.role}</span>
                       )}

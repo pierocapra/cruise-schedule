@@ -216,7 +216,9 @@ export async function EventContent({ params }: EventContentProps) {
                     return (
                       <TableRow key={member.assignmentId} className="align-top">
                         <TableCell className="whitespace-normal">
-                          <p className="font-medium">{member.name}</p>
+                         <TextLink href={`${schedulePath}/people/${member.crewMemberId}`}>
+                          {member.name}
+                        </TextLink>
                           {member.problems.map((problem, index) => (
                             <p
                               key={index}

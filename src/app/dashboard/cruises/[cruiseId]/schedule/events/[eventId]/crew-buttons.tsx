@@ -42,10 +42,13 @@ export function RemoveCrewButton({
   cruiseId,
   assignmentId,
   name,
+  eventTitle,
 }: {
   cruiseId: string;
   assignmentId: string;
   name: string;
+  /** For the screen-reader label when the page lists several events. */
+  eventTitle?: string;
 }) {
   const { error, isPending, run } = useEventAction();
 
@@ -55,7 +58,7 @@ export function RemoveCrewButton({
         type="button"
         size="sm"
         variant="outline"
-        aria-label={`Remove ${name} from this event`}
+        aria-label={`Remove ${name} from ${eventTitle ?? "this event"}`}
         disabled={isPending}
         onClick={() => run(() => removeAssignment(cruiseId, assignmentId))}
         className="text-destructive hover:bg-destructive/10 hover:text-destructive"

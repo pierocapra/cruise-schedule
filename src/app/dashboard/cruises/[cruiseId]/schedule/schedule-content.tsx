@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { requireUser } from "@/lib/auth";
 import { groupCrewByEvent } from "@/lib/scheduling/event-crew";
+import { listSchedulePeople } from "@/lib/scheduling/person-schedule";
 import {
   DAYS_PER_PAGE,
   buildScheduleOverview,
@@ -12,6 +13,7 @@ import {
 
 import type { EventPreviewData } from "./event-preview";
 import { loadSchedule } from "./load-schedule";
+import { PersonSelect } from "./person-select";
 import { ScheduleCalendar } from "./schedule-calendar";
 import { SchedulePanel } from "./schedule-panel";
 import { ScheduleTotals } from "./schedule-totals";
@@ -51,7 +53,7 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
     );
   }
 
-  const { cruise, events, assignments, crew, issues } = result.data;
+  const { cruise, events, assignments, crew, onBoardIds, issues } = result.data;
 
   const overview = buildScheduleOverview({
     startDate: cruise.start_date,
@@ -73,6 +75,8 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
   const weekIndex = pickWeekIndex(weeks, week, today);
   const firstIndex = weekIndex * DAYS_PER_PAGE;
   const visibleDays = overview.days.slice(firstIndex, firstIndex + DAYS_PER_PAGE);
+
+  const people = listSchedulePeople({ crew, onBoardIds, assignments });
 
   const nobodyAssigned = overview.totals.accepted + overview.totals.draft === 0;
 
@@ -121,11 +125,12 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
           ) : (
             <span />
           )}
-          <p className="text-xs text-muted-foreground">
-            Staffing levels aren&apos;t checked: check the crew count on each event. Click an
-            event for its crew and call times.
-          </p>
+          {people.length > 0 && <PersonSelect cruiseId={cruise.id} groups={people} />}
         </div>
+        <p className="text-xs text-muted-foreground">
+          Staffing levels aren&apos;t checked: check the crew count on each event. Click an event
+          for its crew and call times.
+        </p>
 
         <ScheduleCalendar
           cruiseId={cruise.id}

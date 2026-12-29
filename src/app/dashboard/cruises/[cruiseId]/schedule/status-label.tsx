@@ -11,13 +11,19 @@ const STATUS_STYLES: Record<DayStatus, { label: string; dot: string }> = {
   no_events: { label: "No events", dot: "border border-muted-foreground" },
 };
 
-export function StatusLabel({ status }: { status: DayStatus }) {
+type StatusLabelProps = {
+  status: DayStatus;
+  /** Replaces the usual word, e.g. "2 drafts"; the dot stays the same. */
+  text?: string;
+};
+
+export function StatusLabel({ status, text }: StatusLabelProps) {
   const { label, dot } = STATUS_STYLES[status];
 
   return (
     <span className="inline-flex items-center gap-1.5 text-xs">
       <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", dot)} />
-      {label}
+      {text ?? label}
     </span>
   );
 }

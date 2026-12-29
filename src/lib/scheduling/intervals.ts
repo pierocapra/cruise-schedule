@@ -64,3 +64,20 @@ export function workingInterval(event: TimedEvent, callOffsetMinutes: number): I
 export function intervalsOverlap(a: Interval, b: Interval): boolean {
   return a.start < b.end && b.start < a.end;
 }
+
+/**
+ * Total minutes covered by the intervals, counting shared time once:
+ * 15:30–17:00 plus 16:00–17:30 is two hours, not three.
+ */
+export function coveredMinutes(intervals: readonly Interval[]): number {
+  const sorted = [...intervals].sort((a, b) => a.start - b.start);
+
+  let total = 0;
+  let coveredUntil = -Infinity;
+  for (const { start, end } of sorted) {
+    if (end <= coveredUntil) continue;
+    total += end - Math.max(start, coveredUntil);
+    coveredUntil = end;
+  }
+  return total;
+}

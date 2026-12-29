@@ -3,7 +3,7 @@ import { compareEvents, type OverviewEvent } from "./schedule-overview";
 
 import { CREW_GROUPS } from "../crew/crew-schema";
 import { formatTimes } from "../extraction/event-format";
-import { intervalsOverlap, workingInterval, type Interval, type TimedEvent } from "./intervals";
+import { intervalsOverlap, workingInterval, type Interval, type TimedEvent, coveredMinutes } from "./intervals";
 
 /** The dropdown's standard choices: every 15 min up to 1½ h, then every 30. */
 export const CALL_OFFSET_STEPS = [0, 15, 30, 45, 60, 75, 90, 120, 150, 180, 210, 240] as const;
