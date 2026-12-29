@@ -1,6 +1,5 @@
 import { formatShortDay } from "../day-format";
-import { formatTimes } from "../extraction/event-format";
-import type { CallTime } from "../scheduling/event-crew";
+import { callLabel, emptyDayLabel, eventTimes, groupByCall, type EmptyDayLabel } from "./labels";
 import type { PersonDayOutput, PublishedDay, PublishedEvent } from "./published-schedule";
 
 /** One emoji per kind of line, always the same, so crew learn to scan for them. */
@@ -9,25 +8,12 @@ const ICON = {
   call: "🔔",
   time: "🕒",
   venue: "📍",
-  note: "📝",
-  dayOff: "🌴",
-  pending: "⏳",
+  note: "📝"
 } as const;
 
 /** WhatsApp bold. A * inside the text would end the bold early, so it is removed. */
 function bold(text: string): string {
   return `*${text.replaceAll("*", "").trim()}*`;
-}
-
-function callLabel(call: CallTime | null): string {
-  if (call === null) return "Time to be confirmed";
-  return call.dayBefore ? `${call.time} (day before)` : call.time;
-}
-
-/** "10:00–11:00", or null when the event has no times. */
-function eventTimes(event: PublishedEvent): string | null {
-  if (event.start_time === null && event.end_time === null) return null;
-  return formatTimes(event.start_time, event.end_time, event.ends_next_day);
 }
 
 function noteLines(event: PublishedEvent): string[] {
@@ -46,13 +32,14 @@ function detailLines(event: PublishedEvent): string[] {
   return [...(details.length > 0 ? [details.join("  ")] : []), ...noteLines(event)];
 }
 
-/**
- * What to say when there is nothing to list. Never "No calls" while there
- * are drafts: the person may well be working, it just isn't final yet.
- */
+const EMPTY_DAY_TEXT: Record<EmptyDayLabel, string> = {
+  "To be confirmed": "⏳ To be confirmed",
+  "Day off": "🌴 Day off",
+  "No calls": "No calls",
+};
+
 function emptyDayText(day: { dayOff?: boolean; draftCount: number }): string {
-  if (day.draftCount > 0) return `${ICON.pending} To be confirmed`;
-  return day.dayOff ? `${ICON.dayOff} Day off` : "No calls";
+  return EMPTY_DAY_TEXT[emptyDayLabel(day)];
 }
 
 /** One person's message for one day. */
@@ -99,29 +86,18 @@ export function personCruiseText(days: readonly PublishedDay[], crewMemberId: st
 }
 
 /** The call sheet for the crew group: every event, with who is called when. */
+/** The call sheet for the crew group: every event, with who is called when. */
 export function callSheetText(day: PublishedDay): string {
-  const blocks = day.events.map(({ event, crew }) => {
-    // The crew is already in call order, so the map keeps that order.
-    const namesByCall = new Map<string, string[]>();
-    for (const member of crew) {
-      const label = callLabel(member.call);
-      const names = namesByCall.get(label);
-      if (names) {
-        names.push(member.name);
-      } else {
-        namesByCall.set(label, [member.name]);
-      }
-    }
-
-    return [
+  const blocks = day.events.map(({ event, crew }) =>
+    [
       bold(event.title),
       ...detailLines(event),
-      ...[...namesByCall].map(([label, names]) => `${ICON.call} ${label}: ${names.join(", ")}`),
-    ].join("\n");
-  });
+      ...groupByCall(crew).map(({ label, names }) => `${ICON.call} ${label}: ${names.join(", ")}`),
+    ].join("\n"),
+  );
 
   return [
-   bold(`Call sheet · ${formatShortDay(day.date)}`),
+    bold(`Call sheet · ${formatShortDay(day.date)}`),
     ...(blocks.length > 0 ? blocks : [emptyDayText(day)]),
   ].join("\n\n");
 }

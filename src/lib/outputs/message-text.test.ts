@@ -61,27 +61,27 @@ const jadeCalls = [
 describe("personDayText", () => {
   it("writes each call with its details and note", () => {
     expect(personDayText(jade({ calls: jadeCalls }), WED)).toBe(
-      `*Jade Ferreira · Wed 6 Jan*
+      `📅 *Jade Ferreira · Wed 6 Jan*
 
-*09:45* Crew safety drill
-10:00–11:00 · Theatre
+🔔 *09:45* Crew safety drill
+🕒 10:00–11:00  📍 Theatre
 
-*23:15* Rehearsal - new show
-23:30–00:30 (+1 day) · Theatre
-Note: Character shoes`,
+🔔 *23:15* Rehearsal - new show
+🕒 23:30–00:30 (+1 day)  📍 Theatre
+📝 Note: Character shoes`,
     );
   });
 
   it("says day off or no calls when there is nothing", () => {
     expect(personDayText(jade({ dayOff: true }), WED)).toBe(
-      "*Jade Ferreira · Wed 6 Jan*\n\nDay off",
+      "📅 *Jade Ferreira · Wed 6 Jan*\n\n🌴 Day off",
     );
-    expect(personDayText(jade(), WED)).toBe("*Jade Ferreira · Wed 6 Jan*\n\nNo calls");
+    expect(personDayText(jade(), WED)).toBe("📅 *Jade Ferreira · Wed 6 Jan*\n\nNo calls");
   });
 
   it("never says no calls or day off while there are drafts", () => {
     expect(personDayText(jade({ draftCount: 1, dayOff: true }), WED)).toBe(
-      "*Jade Ferreira · Wed 6 Jan*\n\nTo be confirmed",
+      "📅 *Jade Ferreira · Wed 6 Jan*\n\n⏳ To be confirmed",
     );
   });
 
@@ -98,12 +98,12 @@ Note: Character shoes`,
     ];
 
     expect(personDayText(jade({ calls }), WED)).toBe(
-      `*Jade Ferreira · Wed 6 Jan*
+      `📅 *Jade Ferreira · Wed 6 Jan*
 
-*23:45 (day before)* Late set
-00:15
+🔔 *23:45 (day before)* Late set
+🕒 00:15
 
-*Time to be confirmed* Costume prep`,
+🔔 *Time to be confirmed* Costume prep`,
     );
   });
 });
@@ -129,9 +129,9 @@ describe("callSheetText", () => {
       `*Call sheet · Wed 6 Jan*
 
 *Crew safety drill*
-10:00–11:00 · Theatre
-09:45: Jade Ferreira
-10:00: Marco Benni, Tom Gibbs`,
+🕒 10:00–11:00  📍 Theatre
+🔔 09:45: Jade Ferreira
+🔔 10:00: Marco Benni, Tom Gibbs`,
     );
   });
 
@@ -165,13 +165,13 @@ describe("personCruiseText", () => {
     expect(personCruiseText(days, "jade")).toBe(
       `*Jade Ferreira · Cruise schedule*
 
-*Wed 6 Jan*
-09:45 Crew safety drill (10:00–11:00 · Theatre)
-23:15 Rehearsal - new show (23:30–00:30 (+1 day) · Theatre)
-Note: Character shoes
+📅 *Wed 6 Jan*
+🔔 09:45 Crew safety drill (10:00–11:00 · Theatre)
+🔔 23:15 Rehearsal - new show (23:30–00:30 (+1 day) · Theatre)
+📝 Note: Character shoes
 
-*Thu 7 Jan*
-Day off`,
+📅 *Thu 7 Jan*
+🌴 Day off`,
     );
   });
 
@@ -181,7 +181,8 @@ Day off`,
 });
 
 describe("whatsAppLink", () => {
-  it("encodes line breaks, bold and symbols", () => {
+  it("encodes line breaks, symbols and emoji", () => {
     expect(whatsAppLink("*Hi*\nR&B")).toBe("https://wa.me/?text=*Hi*%0AR%26B");
+    expect(decodeURIComponent(whatsAppLink("📋 Hi"))).toBe("https://wa.me/?text=📋 Hi");
   });
 });
