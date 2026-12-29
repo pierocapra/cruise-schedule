@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { formatDayMonth } from "./day-format";
+import { formatDayMonth } from "@/lib/day-format";
 
 type WeekNavProps = {
   cruiseId: string;

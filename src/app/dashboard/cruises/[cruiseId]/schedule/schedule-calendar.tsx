@@ -2,7 +2,7 @@ import { formatTimes } from "@/lib/extraction/event-format";
 import type { DaySummary, EventSummary } from "@/lib/scheduling/schedule-overview";
 
 import { AcceptDayButton } from "./accept-day-button";
-import { formatShortDay } from "./day-format";
+import { formatShortDay } from "@/lib/day-format";
 import { EventPreview, eventPreviewId, type EventPreviewData } from "./event-preview";
 import { StatusLabel } from "./status-label";
 

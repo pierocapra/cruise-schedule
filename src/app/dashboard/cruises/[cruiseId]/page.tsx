@@ -86,12 +86,13 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
           tone="primary"
           href={`/dashboard/cruises/${cruise.id}/schedule`}
         />
-        <HubCard
-          title="Outputs"
-          description="Exports and per-person schedules"
-          icon={Download}
-          tone="success"
-        />
+      <HubCard
+        title="Outputs"
+        description="Send schedules to your crew"
+        icon={Download}
+        tone="success"
+        href={`/dashboard/cruises/${cruise.id}/outputs`}
+      />
       </div>
 
       {!isArchived && (

@@ -23,8 +23,8 @@ export function CruiseNav({ cruiseId, title }: CruiseNavProps) {
     { label: "Sources", href: `${base}/files` },
     { label: "Review", href: `${base}/review` },
     { label: "Crew on board", href: `${base}/crew` },
-    // Also active on schedule/events/… pages.
     { label: "Schedule", href: `${base}/schedule` },
+    { label: "Outputs", href: `${base}/outputs` },
   ];
 
   function isActive(tab: Tab): boolean {
@@ -56,13 +56,6 @@ export function CruiseNav({ cruiseId, title }: CruiseNavProps) {
               </Link>
             );
           })}
-          {/* Phase 5. Shown so the manager knows it's coming; not a link yet. */}
-          <span
-            aria-disabled="true"
-            className={cn(tabClass, "border-transparent text-muted-foreground/60")}
-          >
-            Outputs <span className="text-xs">(soon)</span>
-          </span>
         </nav>
 
         <p className="hidden max-w-[40%] shrink-0 truncate text-sm font-medium md:block">

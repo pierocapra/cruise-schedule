@@ -6,7 +6,7 @@ import { crewGroupLabel } from "@/lib/crew/crew-schema";
 import { formatDuration } from "@/lib/scheduling/event-screen";
 import { buildPersonSchedule, listSchedulePeople } from "@/lib/scheduling/person-schedule";
 
-import { formatDayMonth } from "../../day-format";
+import { formatDayMonth } from "@/lib/day-format";
 import { loadSchedule } from "../../load-schedule";
 import { PersonSelect } from "../../person-select";
 

@@ -4,7 +4,7 @@ import { formatDuration } from "@/lib/scheduling/event-screen";
 import type { PersonCall, PersonDay } from "@/lib/scheduling/person-schedule";
 import { cn } from "@/lib/utils";
 
-import { formatShortDay } from "../../day-format";
+import { formatShortDay } from "@/lib/day-format";
 import { RemoveCrewButton } from "../../events/[eventId]/crew-buttons";
 import { StatusLabel } from "../../status-label";
 
