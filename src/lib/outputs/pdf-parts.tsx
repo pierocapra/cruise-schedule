@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { Circle, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
-
+import { Circle, Font, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { eventTimes } from "./labels";
 import type { PublishedEvent } from "./published-schedule";
 
 // Everything the PDFs share, so they look like one set.
+// The library splits long words by default ("Mar-co"). Keep every word whole.
+Font.registerHyphenationCallback((word) => [word]);
 
 export const COLORS = {
   text: "#15181d",
@@ -28,6 +29,8 @@ const styles = StyleSheet.create({
     lineHeight: 1.4,
     color: COLORS.text,
   },
+  // Narrower margins: wide content needs the room.
+  landscape: { paddingTop: 28, paddingHorizontal: 28 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -105,13 +108,19 @@ type PdfPageProps = {
   title: string;
   /** Small text on the right of the header, e.g. the ship. */
   aside: string | null;
+  /** Sideways, for wide content. */
+  landscape?: boolean;
   children: ReactNode;
 };
 
 /** An A4 page with the teal header and the page number. */
-export function PdfPage({ title, aside, children }: PdfPageProps) {
+export function PdfPage({ title, aside, landscape = false, children }: PdfPageProps) {
   return (
-    <Page size="A4" style={styles.page}>
+    <Page
+      size="A4"
+      orientation={landscape ? "landscape" : "portrait"}
+      style={landscape ? { ...styles.page, ...styles.landscape } : styles.page}
+    >
       {/* fixed: repeated on every page this one runs over to. */}
       <View style={styles.header} fixed>
         <Text style={styles.title}>{title}</Text>

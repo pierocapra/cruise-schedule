@@ -1,4 +1,5 @@
-import { FileText, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
+import { PdfLink } from "./pdf-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { whatsAppLink } from "@/lib/outputs/message-text";
@@ -32,17 +33,7 @@ export function MessageActions({ text, subject, whatsApp, pdfHref }: MessageActi
           WhatsApp
         </a>
       )}
-      {pdfHref && (
-        <a
-            href={pdfHref}
-            target="_blank"
-            aria-label={`Open the PDF for ${subject}`}
-            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-        >
-            <FileText />
-            PDF
-        </a>
-        )}
+      {pdfHref && <PdfLink href={pdfHref} subject={subject} />}
     </div>
   );
 }

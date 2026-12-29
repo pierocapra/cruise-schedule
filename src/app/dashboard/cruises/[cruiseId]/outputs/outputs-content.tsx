@@ -15,6 +15,7 @@ import { loadSchedule } from "../schedule/load-schedule";
 
 import { DaySelect } from "./day-select";
 import { MessageActions } from "./message-actions";
+import { PdfLink } from "./pdf-link";
 
 const messageClass = "whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-sans text-sm";
 
@@ -167,17 +168,28 @@ export async function OutputsContent({ params, searchParams }: OutputsContentPro
     />
   </div>
   {wholeCruise ? (
-    <details>
-      <summary className="w-fit cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-        Show message
-      </summary>
-      <pre className={`mt-2 ${messageClass}`}>{sheetText}</pre>
-    </details>
-  ) : (
-    <pre className={messageClass}>{sheetText}</pre>
-  )}
-</section>
+        <details>
+        <summary className="w-fit cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+            Show message
+        </summary>
+        <pre className={`mt-2 ${messageClass}`}>{sheetText}</pre>
+        </details>
+    ) : (
+        <pre className={messageClass}>{sheetText}</pre>
+    )}
+    </section>
 
+      {wholeCruise && (
+        <section className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-4">
+            <div>
+            <h2 className="text-base font-semibold">Weekly grid</h2>
+            <p className="text-xs text-muted-foreground">
+                To print for the board: one page per week, days across
+            </p>
+            </div>
+            <PdfLink href={`${outputsPath}/week-grid?day=all`} subject="the weekly grid" />
+        </section>
+        )}
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Individual schedules</h2>
 
