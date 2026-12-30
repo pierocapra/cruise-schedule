@@ -108,7 +108,7 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
 
 export default function CruiseHubPage({ params }: CruiseHubPageProps) {
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-6">
+    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <BackLink href="/dashboard/cruises">All cruises</BackLink>
       <Suspense fallback={<p>Loading cruise…</p>}>
         <CruiseHubContent params={params} />

@@ -11,7 +11,7 @@ type CruiseCrewPageProps = {
 // Awaits nothing: params goes straight to the Suspense children (cacheComponents).
 export default function CruiseCrewPage({ params }: CruiseCrewPageProps) {
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-6">
+    <main className="mx-auto w-full max-w-7xl space-y-6 p-6">
       <Suspense fallback={null}>
         <CruiseBackLink params={params} />
       </Suspense>

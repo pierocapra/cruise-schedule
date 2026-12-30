@@ -136,8 +136,10 @@ export async function CruiseCrewContent({ params }: CruiseCrewContentProps) {
                     <h2 className="text-sm font-medium">{CREW_GROUP_LABELS[group]}</h2>
                     <ul className="divide-y rounded-md border">
                       {members.map((member) => (
-                                                <li key={member.id} className="space-y-2 p-3">
-                          <OnBoardToggle
+                        <li
+                          key={member.id}
+                          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
+                        >                          <OnBoardToggle
                             cruiseId={cruise.id}
                             crewMemberId={member.id}
                             onBoard={onBoardIds.has(member.id)}

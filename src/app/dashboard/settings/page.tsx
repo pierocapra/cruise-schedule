@@ -11,7 +11,7 @@ const loading = <p className="text-sm text-muted-foreground">Loading…</p>;
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto max-w-3xl space-y-8 p-6">
+    <main className="mx-auto w-full max-w-5xl space-y-8 p-6">
       <h1 className="text-xl font-semibold">Settings</h1>
 
       <section className="space-y-2">

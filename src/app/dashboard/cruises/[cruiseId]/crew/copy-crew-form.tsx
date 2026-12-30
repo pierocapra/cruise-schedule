@@ -80,7 +80,7 @@ export function CopyCrewForm({ cruiseId, sources, defaultSourceId }: CopyCrewFor
             }
           }}
         >
-          <SelectTrigger aria-labelledby={labelId} className="w-full">
+          <SelectTrigger aria-labelledby={labelId} className="min-w-0 flex-1">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

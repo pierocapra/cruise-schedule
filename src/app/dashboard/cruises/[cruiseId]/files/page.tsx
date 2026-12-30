@@ -46,7 +46,7 @@ async function FilesPageBody({ params }: FilesPageProps) {
 
 export default function FilesPage({ params }: FilesPageProps) {
   return (
-    <main className="mx-auto max-w-5xl space-y-8 p-6">
+    <main className="mx-auto w-full max-w-5xl space-y-8 p-6">
       <h1 className="text-xl font-semibold">Source files</h1>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <FilesPageBody params={params} />
