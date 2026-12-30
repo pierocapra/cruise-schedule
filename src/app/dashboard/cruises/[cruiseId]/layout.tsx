@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 
 import { CruiseNav } from "./cruise-nav";
+import { StepNav } from "./step-nav";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -28,6 +29,10 @@ export default function CruiseLayout({ children, params }: CruiseLayoutProps) {
         <CruiseNavLoader params={params} />
       </Suspense>
       {children}
+      {/* usePathname() on a dynamic route needs a Suspense boundary. */}
+      <Suspense fallback={null}>
+        <StepNav />
+      </Suspense>
     </>
   );
 }

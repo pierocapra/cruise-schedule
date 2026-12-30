@@ -5,32 +5,23 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
+import { TextLink } from "@/components/links";
+import { cruiseTabs, type CruiseTab } from "./cruise-tabs";
+
 type CruiseNavProps = {
   cruiseId: string;
   /** "MS Horizon · 15 – 21 Dec 2026" */
   title: string;
 };
 
-type Tab = { label: string; href: string; exact?: boolean };
-
 export function CruiseNav({ cruiseId, title }: CruiseNavProps) {
   const pathname = usePathname();
-  const base = `/dashboard/cruises/${cruiseId}`;
+const tabs = cruiseTabs(cruiseId);
 
-  const tabs: Tab[] = [
-    // Exact: every cruise page starts with the hub's path.
-    { label: "Overview", href: base, exact: true },
-    { label: "Sources", href: `${base}/files` },
-    { label: "Review", href: `${base}/review` },
-    { label: "Crew on board", href: `${base}/crew` },
-    { label: "Schedule", href: `${base}/schedule` },
-    { label: "Outputs", href: `${base}/outputs` },
-  ];
-
-  function isActive(tab: Tab): boolean {
+function isActive(tab: CruiseTab): boolean {
     if (tab.exact) return pathname === tab.href;
     return pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-  }
+}
 
     const tabClass = "whitespace-nowrap border-b-2 py-2 text-sm";
 
@@ -58,9 +49,12 @@ export function CruiseNav({ cruiseId, title }: CruiseNavProps) {
           })}
         </nav>
 
-        <p className="hidden max-w-[40%] shrink-0 truncate text-sm font-medium md:block">
-          {title}
-        </p>
+        <div className="hidden max-w-[45%] shrink-0 items-center gap-4 text-sm lg:flex">
+          <p className="min-w-0 truncate font-medium">{title}</p>
+          <TextLink href="/dashboard/cruises" className="shrink-0">
+            All cruises
+          </TextLink>
+        </div>
       </div>
     </div>
   );

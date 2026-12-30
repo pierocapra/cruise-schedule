@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MANUAL_FILE_TYPE } from "@/lib/extraction/manual-source";
-import { BackLink, TextLink } from "@/components/links";
+import { TextLink } from "@/components/links";
 
 import {
   Table,
@@ -168,7 +168,6 @@ const realSourceCount = (sources ?? []).length - manualSourceIds.size;
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-       <BackLink href={cruisePath}>Back to cruise</BackLink>
         <h1 className="text-xl font-semibold">Review events</h1>
         <p className="text-sm text-muted-foreground">
           {formatRangeDate(cruise.start_date)} – {formatRangeDate(cruise.end_date)} ·{" "}

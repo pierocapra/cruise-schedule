@@ -8,8 +8,6 @@ import { ArchiveToggleButton } from "../archive-toggle-button";
 import { CruiseDetails } from "./cruise-details";
 import { CalendarDays, Check, Download, FileText, Users } from "lucide-react";
 
-import { BackLink } from "@/components/links";
-
 import { HubCard } from "./hub-card";
 
 type CruiseHubPageProps = {
@@ -109,7 +107,6 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
 export default function CruiseHubPage({ params }: CruiseHubPageProps) {
   return (
     <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
-      <BackLink href="/dashboard/cruises">All cruises</BackLink>
       <Suspense fallback={<p>Loading cruise…</p>}>
         <CruiseHubContent params={params} />
       </Suspense>
