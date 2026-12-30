@@ -25,7 +25,7 @@ export function GoogleButton() {
   }
 
   return (
-    <Button onClick={signIn} disabled={loading} className="w-full">
+    <Button onClick={signIn} disabled={loading} className="h-11 w-full text-base">
       {loading ? "Redirecting…" : "Continue with Google"}
     </Button>
   );

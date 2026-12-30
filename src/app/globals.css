@@ -137,3 +137,17 @@
     @apply font-heading;
   }
 }
+
+/* Login page graphic: the highlighter stroke, then the message arriving. */
+@keyframes marker {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes message {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}

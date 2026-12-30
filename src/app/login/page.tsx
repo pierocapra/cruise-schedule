@@ -1,9 +1,26 @@
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
+
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
+
 import { GoogleButton } from "./google-button";
-import { APP_PURPOSE } from "@/lib/home/app-purpose";
+import { ScheduleGraphic } from "./schedule-graphic";
+
+const STEPS = [
+  {
+    title: "Add the ship's schedule",
+    text: "Upload the PDF or spreadsheet, or paste the text. AI finds your department's events and leaves out everyone else's.",
+  },
+  {
+    title: "Build your crew's schedule",
+    text: "Check the events, then let AI suggest who works on what. The app points out clashes and days off, and you have the final say.",
+  },
+  {
+    title: "Send everyone their calls",
+    text: "Each person gets a clear message for WhatsApp. Call sheets and weekly grids are ready to print.",
+  },
+];
 
 async function LoginContent({
   searchParams,
@@ -37,20 +54,56 @@ export default function LoginPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-sm space-y-6 text-center">
-        <h1 className="text-2xl font-semibold">Cruise Schedule</h1>
-        <p className="text-sm text-muted-foreground">{APP_PURPOSE}</p>
-        <Suspense
-          fallback={
-            <Button disabled className="w-full">
-              Continue with Google
-            </Button>
-          }
-        >
-          <LoginContent searchParams={searchParams} />
-        </Suspense>
+    <main className="flex w-full flex-1 flex-col">
+      <div className="grid flex-1 lg:grid-cols-2">
+        <section className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:py-16 xl:pl-24">
+          <div className="max-w-lg space-y-6">
+            <p className="font-heading text-lg font-semibold text-primary">Cruise Schedule</p>
+            <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+              Find your crew&apos;s calls in the ship&apos;s schedule
+            </h1>
+            <p className="text-lg text-muted-foreground">
+              For production theatre managers on cruise ships. Add the week&apos;s
+              entertainment schedule, and send each cast member, musician and technician the
+              calls that are theirs.
+            </p>
+            <div className="mx-auto max-w-xs space-y-3 text-center">
+              <Suspense
+                fallback={
+                  <Button disabled className="h-11 w-full text-base">
+                    Continue with Google
+                  </Button>
+                }
+              >
+                <LoginContent searchParams={searchParams} />
+              </Suspense>
+              <p className="text-sm text-muted-foreground">
+                New here? This creates your account too.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="flex items-center overflow-hidden bg-[#0c4a4c] px-6 py-14 sm:px-12">
+          <ScheduleGraphic />
+        </section>
       </div>
+
+      <section aria-labelledby="how" className="border-t bg-card px-6 py-12 sm:px-12 xl:px-24">
+        <h2 id="how" className="text-xl font-semibold">
+          How it works
+        </h2>
+        <ol className="mt-6 grid gap-8 md:grid-cols-3">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="space-y-1">
+              <h3 className="font-medium">
+                {index + 1}. {step.title}
+              </h3>
+              <p className="max-w-prose text-sm text-muted-foreground">{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
     </main>
   );
 }
