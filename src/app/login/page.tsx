@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { GoogleButton } from "./google-button";
+import { APP_PURPOSE } from "@/lib/home/app-purpose";
 
 async function LoginContent({
   searchParams,
@@ -39,9 +40,7 @@ export default function LoginPage({
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-sm space-y-6 text-center">
         <h1 className="text-2xl font-semibold">Cruise Schedule</h1>
-        <p className="text-sm text-muted-foreground">
-          Sign in to manage your crew schedules.
-        </p>
+        <p className="text-sm text-muted-foreground">{APP_PURPOSE}</p>
         <Suspense
           fallback={
             <Button disabled className="w-full">
