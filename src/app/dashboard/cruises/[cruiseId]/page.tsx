@@ -55,7 +55,14 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
         </div>
       )}
 
-      <CruiseDetails cruise={cruise} />
+      <CruiseDetails
+        cruise={cruise}
+        actions={
+          isArchived ? null : (
+            <ArchiveToggleButton cruiseId={cruise.id} archived={false} />
+          )
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <HubCard
@@ -95,9 +102,6 @@ async function CruiseHubContent({ params }: CruiseHubPageProps) {
       />
       </div>
 
-      {!isArchived && (
-        <ArchiveToggleButton cruiseId={cruise.id} archived={false} />
-      )}
     </div>
   );
 }

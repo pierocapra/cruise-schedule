@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { Pencil } from "lucide-react";
+import { useState, useTransition, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -28,9 +29,11 @@ type CruiseDetailsProps = {
     end_date: string;
     itinerary_notes: string | null;
   };
+  // Extra buttons shown next to Edit.
+  actions?: ReactNode;
 };
 
-export function CruiseDetails({ cruise }: CruiseDetailsProps) {
+export function CruiseDetails({ cruise, actions }: CruiseDetailsProps) {
   // null = not editing; an object = editing, holding the form's current values.
   const [values, setValues] = useState<CruiseFormValues | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +115,7 @@ export function CruiseDetails({ cruise }: CruiseDetailsProps) {
   }
 
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 className="text-xl font-semibold">{cruise.ship ?? "No ship set"}</h1>
         <p className="text-sm text-muted-foreground">
@@ -123,9 +126,13 @@ export function CruiseDetails({ cruise }: CruiseDetailsProps) {
           <p className="text-sm text-muted-foreground">{cruise.itinerary_notes}</p>
         )}
       </div>
-      <Button type="button" variant="ghost" size="sm" onClick={handleEdit}>
-        Edit
-      </Button>
+      <div className="flex items-start gap-2">
+        <Button type="button" variant="outline" onClick={handleEdit}>
+          <Pencil aria-hidden="true" />
+          Edit
+        </Button>
+        {actions}
+      </div>
     </div>
   );
 }

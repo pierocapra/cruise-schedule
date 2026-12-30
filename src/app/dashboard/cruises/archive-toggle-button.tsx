@@ -1,10 +1,15 @@
 "use client";
 
+import { Archive, ArchiveRestore } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 
 import { archiveCruise, restoreCruise } from "./actions";
+
+// Orange, not red: archiving hides the cruise but can be undone.
+const WARNING_BUTTON =
+  "border-warning/50 bg-warning/10 text-warning hover:bg-warning/20 hover:text-warning";
 
 type ArchiveToggleButtonProps = {
   cruiseId: string;
@@ -13,10 +18,11 @@ type ArchiveToggleButtonProps = {
 };
 
 export function ArchiveToggleButton({ cruiseId, archived }: ArchiveToggleButtonProps) {
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function handleClick() {
+  function run() {
     setError(null);
 
     startTransition(async () => {
@@ -36,28 +42,71 @@ export function ArchiveToggleButton({ cruiseId, archived }: ArchiveToggleButtonP
     });
   }
 
-  return (
-    <div className="space-y-1">
+  function handleCancel() {
+    setError(null);
+    setConfirming(false);
+  }
+
+  const errorMessage = error && (
+    <p role="alert" className="text-xs text-destructive">
+      {error}
+    </p>
+  );
+
+  // Restoring is harmless, so it runs on the first click.
+  if (archived) {
+    return (
+      <div className="space-y-1">
+        <Button type="button" variant="outline" onClick={run} disabled={isPending}>
+          <ArchiveRestore aria-hidden="true" />
+          {isPending ? "Restoring…" : "Restore"}
+        </Button>
+        {errorMessage}
+      </div>
+    );
+  }
+
+  if (!confirming) {
+    return (
       <Button
         type="button"
-        variant="ghost"
-        size="sm"
-        onClick={handleClick}
-        disabled={isPending}
+        variant="outline"
+        className={WARNING_BUTTON}
+        onClick={() => setConfirming(true)}
       >
-        {archived
-          ? isPending
-            ? "Restoring…"
-            : "Restore"
-          : isPending
-            ? "Archiving…"
-            : "Archive"}
+        <Archive aria-hidden="true" />
+        Archive
       </Button>
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
+    );
+  }
+
+  return (
+    <div className="max-w-xs space-y-2 rounded-md border border-warning/50 bg-warning/10 p-3">
+      <p className="text-sm">
+        Archive this cruise? It will be hidden from your main list. You can
+        restore it later.
+      </p>
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className={WARNING_BUTTON}
+          onClick={run}
+          disabled={isPending}
+        >
+          <Archive aria-hidden="true" />
+          {isPending ? "Archiving…" : "Yes, archive"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleCancel}
+          disabled={isPending}
+        >
+          Cancel
+        </Button>
+      </div>
+      {errorMessage}
     </div>
   );
 }
