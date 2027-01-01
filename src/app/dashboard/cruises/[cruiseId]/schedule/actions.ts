@@ -25,6 +25,8 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 
 import { loadSchedule } from "./load-schedule";
 
+import { AI_NOT_AVAILABLE, isAiAllowed } from "@/lib/ai-access";
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -75,6 +77,10 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) {
     return { ok: false, message: "Your session has expired. Please sign in again." };
+  }
+
+  if (!isAiAllowed(userData.user.email)) {
+    return { ok: false, message: AI_NOT_AVAILABLE };
   }
 
   // 1. Independent reads, in parallel. All are small (no row-cap risk):

@@ -20,6 +20,8 @@ import {
 } from "@/lib/extraction/extraction-guidance";
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 
+import { AI_NOT_AVAILABLE, isAiAllowed } from "@/lib/ai-access";
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -129,6 +131,10 @@ export async function parseSourceFile(
       ok: false,
       message: "Your session has expired. Please sign in again.",
     };
+  }
+
+  if (!isAiAllowed(userData.user.email)) {
+    return { ok: false, message: AI_NOT_AVAILABLE };
   }
 
   // 3. Load the row. RLS means another user's id returns null here.
