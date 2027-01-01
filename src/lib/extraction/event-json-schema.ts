@@ -10,3 +10,22 @@ import { eventFieldsSchema } from "./event-schema";
 export const EVENTS_JSON_SCHEMA = z.toJSONSchema(
   z.object({ events: z.array(eventFieldsSchema) }),
 );
+
+/**
+ * Used when there are guidelines: also allows events that aren't printed in
+ * the schedule. They have no department label and no schedule text to copy.
+ * Grouped by request, so the model has to answer each one.
+ */
+export const EVENTS_WITH_ADDED_JSON_SCHEMA = z.toJSONSchema(
+  z.object({
+    events: z.array(eventFieldsSchema),
+    requests: z.array(
+      z.object({
+        request: z.number().int(),
+        added_events: z.array(
+          eventFieldsSchema.omit({ department: true, source_snippet: true }),
+        ),
+      }),
+    ),
+  }),
+);

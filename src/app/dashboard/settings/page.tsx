@@ -5,6 +5,7 @@ import { UsageSection } from "./usage-section";
 
 import { GuidelinesSection } from "./guidelines-section";
 import { DepartmentNamesSection } from "./department-names-section";
+import { ExtractionGuidelinesSection } from "./extraction-guidelines-section";
 
 
 const loading = <p className="text-sm text-muted-foreground">Loading…</p>;
@@ -28,6 +29,13 @@ export default function SettingsPage() {
         </Suspense>
       </section>
 
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium">Extraction guidelines</h2>
+        <Suspense fallback={loading}>
+          <ExtractionGuidelinesSection />
+        </Suspense>
+      </section>
+      
       <section className="space-y-2">
         <h2 className="text-sm font-medium">Scheduling guidelines</h2>
         <Suspense fallback={loading}>

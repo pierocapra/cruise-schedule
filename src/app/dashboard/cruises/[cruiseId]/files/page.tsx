@@ -6,6 +6,8 @@ import { FilesContent } from "./files-content";
 import { PasteForm } from "./paste-form";
 import { UploadForm } from "./upload-form";
 
+import { ExtractionNotesSection } from "./extraction-notes-section";
+
 type FilesPageProps = {
   params: Promise<{ cruiseId: string }>;
 };
@@ -22,9 +24,9 @@ async function FilesPageBody({ params }: FilesPageProps) {
         </>
       }
       list={
-        <Suspense fallback={<p className="text-muted-foreground">Loading files…</p>}>
-          <FilesContent cruiseId={cruiseId} />
-        </Suspense>
+          <ExtractionNotesSection cruiseId={cruiseId}>
+            <FilesContent cruiseId={cruiseId} />
+          </ExtractionNotesSection>
       }
     />
   );

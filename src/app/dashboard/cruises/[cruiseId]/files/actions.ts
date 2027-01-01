@@ -12,6 +12,13 @@ import {
   MAX_DAILY_EXTRACTIONS,
   extractionWindowStart,
 } from "@/lib/extraction/extraction-limit";
+import type { EventKeyFields } from "@/lib/extraction/event-warnings";
+import {
+  hasGuidance,
+  prepareExtractionGuidance,
+  type ExtractionGuidance,
+} from "@/lib/extraction/extraction-guidance";
+import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -342,6 +349,61 @@ export type ExtractSourceEventsResult =
   // needsDepartmentNames: the button shows a link to Settings.
   | { ok: false; message: string; needsDepartmentNames?: boolean };
 
+
+type LoadGuidanceResult =
+  | { ok: true; guidance: ExtractionGuidance; existingEvents: EventKeyFields[] }
+  | { ok: false };
+
+// The guidelines for every cruise and for this one, plus the events the
+// cruise already has (only needed when there are guidelines).
+async function loadGuidance(supabase: Supabase, cruiseId: string): Promise<LoadGuidanceResult> {
+  const [cruiseResult, guidelinesResult] = await Promise.all([
+    supabase
+      .from("cruises")
+      .select("start_date, end_date, extraction_notes")
+      .eq("id", cruiseId)
+      .maybeSingle(),
+    // No row yet is normal: it's created on the first save.
+    supabase.from("extraction_guidelines").select("guidelines").maybeSingle(),
+  ]);
+
+  const error = cruiseResult.error ?? guidelinesResult.error;
+  const cruise = cruiseResult.data;
+  if (error || !cruise) {
+    console.error("loadGuidance: load failed", { cruiseId, error });
+    return { ok: false };
+  }
+
+  const guidance: ExtractionGuidance = {
+    guidelines: guidelinesResult.data?.guidelines ?? "",
+    cruiseNotes: cruise.extraction_notes ?? "",
+    cruise: { start_date: cruise.start_date, end_date: cruise.end_date },
+  };
+  if (!hasGuidance(guidance)) {
+    return { ok: true, guidance, existingEvents: [] };
+  }
+
+  const eventsResult = await fetchAllRows((from, to) =>
+    supabase
+      .from("extracted_events")
+      .select("event_date, start_time, title, source_files!inner(cruise_id)")
+      .eq("source_files.cruise_id", cruiseId)
+      .order("id")
+      .range(from, to),
+  );
+  if (!eventsResult.ok) {
+    console.error("loadGuidance: events failed", { cruiseId, error: eventsResult.error });
+    return { ok: false };
+  }
+
+  const existingEvents = eventsResult.rows.map((row) => ({
+    event_date: row.event_date,
+    start_time: row.start_time,
+    title: row.title ?? "",
+  }));
+  return { ok: true, guidance, existingEvents };
+}
+
 const SCANNED_PDF_MESSAGE =
   "This PDF looks like a scanned image, so its text can't be read. Try a spreadsheet version, or copy the text and use Paste text instead.";
 
@@ -372,8 +434,7 @@ export async function extractSourceEvents(
 
   const { data: source, error: loadError } = await supabase
     .from("source_files")
-    .select("id, file_name, storage_path, raw_text, parsed_at, needs_ocr")
-    .eq("id", sourceFileId)
+    .select("id, cruise_id, file_name, storage_path, raw_text, parsed_at, needs_ocr")    .eq("id", sourceFileId)
     .maybeSingle();
 
   if (loadError) {
@@ -461,7 +522,14 @@ export async function extractSourceEvents(
     return { ok: false, message: "No text was found in this file." };
   }
 
-  // 4. The daily AI limit: checked only now, so a file that can't be read
+  // 4. The manager's guidelines. Stop if they can't be read: extracting
+  //    without them would quietly give the wrong result.
+  const guidanceResult = await loadGuidance(supabase, source.cruise_id);
+  if (!guidanceResult.ok) {
+    return { ok: false, message: "Could not load your extraction guidelines. Please try again." };
+  }
+  
+  // 5. The daily AI limit: checked only now, so a file that can't be read
   //    never uses up an extraction.
   const since = extractionWindowStart();
   const { count: recentCallCount, error: recentCallError } = await supabase
@@ -499,6 +567,8 @@ export async function extractSourceEvents(
     rawText,
     departmentNames,
     client,
+    guidance: guidanceResult.guidance,
+    existingEvents: guidanceResult.existingEvents,
   });
 
   if (!result.ok) {
@@ -661,4 +731,47 @@ function blockedByAssignmentsMessage(count: number | null): string {
         : `${count} crew assignments use events from this file`;
 
   return `${subject}. Remove the assignments before deleting the events.`;
+}
+
+export type SaveExtractionNotesResult = { ok: true } | { ok: false; message: string };
+
+/** Saves one cruise's extraction notes. Blank is saved as null. */
+export async function saveExtractionNotes(
+  cruiseId: string,
+  text: string,
+): Promise<SaveExtractionNotesResult> {
+  if (typeof cruiseId !== "string" || !UUID_PATTERN.test(cruiseId)) {
+    return { ok: false, message: "Invalid cruise id." };
+  }
+
+  const prepared = prepareExtractionGuidance(text);
+  if (!prepared.ok) {
+    return prepared;
+  }
+
+  const { supabase } = await requireUser();
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { ok: false, message: "Your session has expired. Please sign in again." };
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from("cruises")
+    .update({ extraction_notes: prepared.text || null })
+    .eq("id", cruiseId)
+    .select("id");
+
+  if (updateError) {
+    console.error("saveExtractionNotes: update failed", { cruiseId, updateError });
+    return { ok: false, message: "Could not save the notes. Please try again." };
+  }
+
+  // RLS hides other accounts' cruises: an update that matches nothing.
+  if (!updated || updated.length === 0) {
+    return { ok: false, message: "That cruise could not be found." };
+  }
+
+  revalidatePath(filesPath(cruiseId));
+  return { ok: true };
 }

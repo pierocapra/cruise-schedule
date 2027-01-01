@@ -20,7 +20,7 @@ export function CruiseFormFields({ values, onChange }: CruiseFormFieldsProps) {
         value={values.ship}
         onChange={(event) => onChange("ship", event.target.value)}
         maxLength={MAX_SHIP_CHARS}
-        placeholder="Ship name"
+        placeholder="Cruise name, route or specific identifier"
         aria-label="Ship name"
       />
 

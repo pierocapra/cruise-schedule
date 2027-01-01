@@ -1,10 +1,13 @@
-import { EVENTS_JSON_SCHEMA } from "./event-json-schema";
+import { collectAddedEvents } from "./added-events";
+import { EVENTS_JSON_SCHEMA, EVENTS_WITH_ADDED_JSON_SCHEMA } from "./event-json-schema";
 import {
   type ExtractedEvent,
   type ExtractionParseResult,
   type RejectedEvent,
   parseExtractionJson,
 } from "./event-schema";
+import type { EventKeyFields } from "./event-warnings";
+import { hasGuidance, type ExtractionGuidance } from "./extraction-guidance";
 import type { ModelClient } from "./model-client";
 import { buildExtractionPrompt } from "./prompt";
 
@@ -12,6 +15,10 @@ export type ExtractEventsInput = {
   rawText: string;
   departmentNames: string[];
   client: ModelClient;
+  /** The manager's guidelines; leave out for a plain extraction. */
+  guidance?: ExtractionGuidance;
+  /** Events the cruise already has, so guidelines don't add them again. */
+  existingEvents?: readonly EventKeyFields[];
 };
 
 type ParsedOk = Extract<ExtractionParseResult, { ok: true }>;
@@ -67,9 +74,13 @@ function verifySnippets(parsed: ParsedOk, rawText: string): ExtractionParseResul
 export async function extractEvents(
   input: ExtractEventsInput,
 ): Promise<ExtractionParseResult> {
+  const guidance =
+    input.guidance && hasGuidance(input.guidance) ? input.guidance : undefined;
+
   const prompt = buildExtractionPrompt({
     rawText: input.rawText,
     departmentNames: input.departmentNames,
+    guidance,
   });
 
   let responseText: string;
@@ -77,7 +88,7 @@ export async function extractEvents(
     responseText = await input.client.generateJson({
       system: prompt.system,
       user: prompt.user,
-      jsonSchema: EVENTS_JSON_SCHEMA,
+      jsonSchema: guidance ? EVENTS_WITH_ADDED_JSON_SCHEMA : EVENTS_JSON_SCHEMA,
     });
   } catch (error) {
     console.error("extractEvents: model call failed", error);
@@ -90,5 +101,21 @@ export async function extractEvents(
   const parsed = parseExtractionJson(responseText);
   if (!parsed.ok) return parsed;
 
-  return verifySnippets(parsed, input.rawText);
+  const printed = verifySnippets(parsed, input.rawText);
+  if (!printed.ok || !guidance) return printed;
+
+  // parseExtractionJson has already shown that this is a JSON object.
+  const response = JSON.parse(responseText) as { requests?: unknown };
+  const added = collectAddedEvents({
+    raw: response.requests,
+    cruise: guidance.cruise,
+    known: [...printed.events, ...(input.existingEvents ?? [])],
+    firstIndex: printed.events.length + printed.rejected.length,
+  });
+
+  return {
+    ok: true,
+    events: [...printed.events, ...added.events],
+    rejected: [...printed.rejected, ...added.rejected],
+  };
 }

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { prepareGuidelines } from "@/lib/scheduling/guidelines";
 
 import { prepareDepartmentName } from "@/lib/extraction/department-name-rules";
+import { prepareExtractionGuidance } from "@/lib/extraction/extraction-guidance";
 
 import {
   MAX_ROTATION_HISTORY_CRUISES,
@@ -189,5 +190,37 @@ export async function removeDepartmentName(id: string): Promise<DepartmentNameRe
   }
 
   revalidateDepartmentNames();
+  return { ok: true };
+}
+
+/** Saves the account's extraction guidelines, creating the row the first time. */
+export async function saveExtractionGuidelines(text: string): Promise<SaveGuidelinesResult> {
+  const prepared = prepareExtractionGuidance(text);
+  if (!prepared.ok) {
+    return prepared;
+  }
+
+  const { supabase } = await requireUser();
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { ok: false, message: "Your session has expired. Please sign in again." };
+  }
+
+  const { error: saveError } = await supabase.from("extraction_guidelines").upsert(
+    {
+      user_id: userData.user.id,
+      guidelines: prepared.text,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id" },
+  );
+
+  if (saveError) {
+    console.error("saveExtractionGuidelines: upsert failed", { saveError });
+    return { ok: false, message: "Could not save the guidelines. Please try again." };
+  }
+
+  revalidatePath("/dashboard/settings");
   return { ok: true };
 }

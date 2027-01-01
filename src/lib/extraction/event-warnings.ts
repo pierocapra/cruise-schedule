@@ -25,6 +25,17 @@ export function normalizeTitle(title: string): string {
     .trim();
 }
 
+export type EventKeyFields = Pick<WarnableEvent, "event_date" | "start_time" | "title">;
+
+/**
+ * Two events with the same key are probably the same event: same date, start
+ * time and title. The database returns 10:00:00 and the AI 10:00, so only the
+ * hours and minutes count.
+ */
+export function eventKey(event: EventKeyFields): string {
+  return `${event.event_date}|${event.start_time?.slice(0, 5) ?? ""}|${normalizeTitle(event.title)}`;
+}
+
 /**
  * Warnings for a cruise's events, keyed by event id. Only events that have
  * at least one warning appear. Warnings never block anything.
@@ -59,8 +70,7 @@ export function findEventWarnings(
   // Duplicates: same date, start time and normalised title.
   const groups = new Map<string, WarnableEvent[]>();
   for (const event of events) {
-    const key = `${event.event_date}|${event.start_time ?? ""}|${normalizeTitle(event.title)}`;
-    const group = groups.get(key);
+    const key = eventKey(event);    const group = groups.get(key);
     if (group) {
       group.push(event);
     } else {
