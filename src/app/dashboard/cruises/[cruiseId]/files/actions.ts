@@ -31,16 +31,12 @@ function filesPath(cruiseId: string): string {
 
 type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
-export type ParseSourceFileResult =
-  | { ok: true; needsOcr: boolean; warnings: string[]; characters: number }
-  | { ok: false; message: string };
-
 type ParseAndSaveResult =
   | { ok: true; text: string | null; needsOcr: boolean; warnings: string[]; characters: number }
   | { ok: false; message: string };
 
-// Download, parse and save one uploaded file's text. Shared by the Parse
-// button (until it is removed) and by Extract, which parses on demand.
+// Download, parse and save one uploaded file's text. Extract calls this the
+// first time a file is used.
 // The caller has loaded the row through RLS and checked storage_path.
 async function parseAndSaveSource(
   supabase: Supabase,
@@ -105,76 +101,6 @@ async function parseAndSaveSource(
     needsOcr: parsed.needsOcr,
     warnings: parsed.warnings,
     characters: parsed.text.length,
-  };
-}
-
-export async function parseSourceFile(
-  sourceFileId: string,
-  cruiseId: string,
-): Promise<ParseSourceFileResult> {
-  // 1. Validate input. A server action argument is untrusted.
-  if (typeof sourceFileId !== "string" || !UUID_PATTERN.test(sourceFileId)) {
-    return { ok: false, message: "Invalid file id." };
-  }
-  if (typeof cruiseId !== "string" || !UUID_PATTERN.test(cruiseId)) {
-    return { ok: false, message: "Invalid cruise id." };
-  }
-
-  // 2. Authenticate. requireUser() handles the redirect for signed-out
-  //    users; getUser() re-verifies the session with the auth server
-  //    because this action writes.
-  const { supabase } = await requireUser();
-
-  const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError || !userData.user) {
-    return {
-      ok: false,
-      message: "Your session has expired. Please sign in again.",
-    };
-  }
-
-  if (!isAiAllowed(userData.user.email)) {
-    return { ok: false, message: AI_NOT_AVAILABLE };
-  }
-
-  // 3. Load the row. RLS means another user's id returns null here.
-  const { data: row, error: loadError } = await supabase
-    .from("source_files")
-    .select("id, file_name, file_type, storage_path")
-    .eq("id", sourceFileId)
-    .maybeSingle();
-
-  if (loadError) {
-    console.error("parseSourceFile: load failed", { sourceFileId, loadError });
-    return { ok: false, message: "Could not load this file. Please try again." };
-  }
-  if (!row) {
-    return { ok: false, message: "File not found." };
-  }
-  if (!row.storage_path) {
-    return {
-      ok: false,
-      message: "This item has no uploaded file to parse. Pasted text is stored as-is.",
-    };
-  }
-
-    // 4–6. Download, parse and save.
-  const result = await parseAndSaveSource(
-    supabase,
-    { id: row.id, file_name: row.file_name, storage_path: row.storage_path },
-    "parseSourceFile",
-  );
-  if (!result.ok) {
-    return result;
-  }
-
-  revalidatePath(filesPath(cruiseId));
-
-  return {
-    ok: true,
-    needsOcr: result.needsOcr,
-    warnings: result.warnings,
-    characters: result.characters,
   };
 }
 
@@ -436,6 +362,10 @@ export async function extractSourceEvents(
       ok: false,
       message: "Your session has expired. Please sign in again.",
     };
+  }
+
+  if (!isAiAllowed(userData.user.email)) {
+    return { ok: false, message: AI_NOT_AVAILABLE };
   }
 
   const { data: source, error: loadError } = await supabase
