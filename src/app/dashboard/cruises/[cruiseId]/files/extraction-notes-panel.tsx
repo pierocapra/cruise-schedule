@@ -44,6 +44,9 @@ export function ExtractionNotesPanel({
               <>
                 Ask the AI to add or leave out events, in plain words, one request per line.
                 Save before you extract. Your extraction guidelines in{" "}
+                <TextLink href="/dashboard/settings">Settings</TextLink> still apply. To use
+                new notes on a file you have already extracted, delete its events and extract
+                it again.
               </>
             }
             initialText={initialNotes}
