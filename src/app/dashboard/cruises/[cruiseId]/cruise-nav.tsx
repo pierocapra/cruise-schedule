@@ -16,16 +16,16 @@ type CruiseNavProps = {
 
 export function CruiseNav({ cruiseId, title }: CruiseNavProps) {
   const pathname = usePathname();
-const tabs = cruiseTabs(cruiseId);
+  const tabs = cruiseTabs(cruiseId);
 
-function isActive(tab: CruiseTab): boolean {
-    if (tab.exact) return pathname === tab.href;
-    return pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-}
+  function isActive(tab: CruiseTab): boolean {
+      if (tab.exact) return pathname === tab.href;
+      return pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+  }
 
-    const tabClass = "whitespace-nowrap border-b-2 py-2 text-sm";
+  const tabClass = "whitespace-nowrap border-b-2 py-2 text-sm";
 
-   return (
+  return (
     <div className="border-b">
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-6">
          <nav aria-label="Cruise" className="-mb-px flex min-w-0 flex-1 gap-6 overflow-x-auto">

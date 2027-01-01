@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MANUAL_FILE_TYPE } from "@/lib/extraction/manual-source";
 import { TextLink } from "@/components/links";

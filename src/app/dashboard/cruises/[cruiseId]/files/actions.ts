@@ -434,7 +434,8 @@ export async function extractSourceEvents(
 
   const { data: source, error: loadError } = await supabase
     .from("source_files")
-    .select("id, cruise_id, file_name, storage_path, raw_text, parsed_at, needs_ocr")    .eq("id", sourceFileId)
+    .select("id, cruise_id, file_name, storage_path, raw_text, parsed_at, needs_ocr")    
+    .eq("id", sourceFileId)
     .maybeSingle();
 
   if (loadError) {

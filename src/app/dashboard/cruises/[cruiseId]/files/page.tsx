@@ -24,9 +24,11 @@ async function FilesPageBody({ params }: FilesPageProps) {
         </>
       }
       list={
+        <Suspense fallback={<p className="text-muted-foreground">Loading files…</p>}>
           <ExtractionNotesSection cruiseId={cruiseId}>
             <FilesContent cruiseId={cruiseId} />
           </ExtractionNotesSection>
+        </Suspense>
       }
     />
   );

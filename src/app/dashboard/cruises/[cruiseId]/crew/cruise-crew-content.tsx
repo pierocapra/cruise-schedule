@@ -139,7 +139,8 @@ export async function CruiseCrewContent({ params }: CruiseCrewContentProps) {
                         <li
                           key={member.id}
                           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
-                        >                          <OnBoardToggle
+                        >                          
+                        <OnBoardToggle
                             cruiseId={cruise.id}
                             crewMemberId={member.id}
                             onBoard={onBoardIds.has(member.id)}

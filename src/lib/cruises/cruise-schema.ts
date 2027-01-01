@@ -20,8 +20,8 @@ export const cruiseFieldsSchema = z.object({
   ship: z
     .string()
     .trim()
-    .min(1, "Ship name is required")
-    .max(MAX_SHIP_CHARS, `Ship name must be ${MAX_SHIP_CHARS} characters or fewer`),
+    .min(1, "Cruise name is required")
+    .max(MAX_SHIP_CHARS, `Cruise name must be ${MAX_SHIP_CHARS} characters or fewer`),
   start_date: z.string().regex(DATE_PATTERN, "Use the format YYYY-MM-DD"),
   end_date: z.string().regex(DATE_PATTERN, "Use the format YYYY-MM-DD"),
   itinerary_notes: z

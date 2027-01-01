@@ -32,7 +32,7 @@ export function SetupChecklist({ setup }: { setup: SetupProgress }) {
     },
     {
       title: "Create your first cruise",
-      text: "Just the ship and the dates. You add the schedule next.",
+      text: "Just a name and the dates. You add the schedule next.",
       href: "/dashboard/cruises",
       link: "Open Cruises",
       done: setup.hasCruise,

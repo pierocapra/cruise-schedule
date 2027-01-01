@@ -70,7 +70,8 @@ export function findEventWarnings(
   // Duplicates: same date, start time and normalised title.
   const groups = new Map<string, WarnableEvent[]>();
   for (const event of events) {
-    const key = eventKey(event);    const group = groups.get(key);
+    const key = eventKey(event);    
+    const group = groups.get(key);
     if (group) {
       group.push(event);
     } else {

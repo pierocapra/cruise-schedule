@@ -22,7 +22,7 @@ export async function GuidelinesSection() {
 
   return (
     <div className="space-y-6">
-      <GuidelinesForm initialText={data?.guidelines ?? ""} savedAt={data?.updated_at ?? null} />  {/* existing, unchanged */}
+      <GuidelinesForm initialText={data?.guidelines ?? ""} savedAt={data?.updated_at ?? null} />
       <RotationHistoryForm
         initialValue={readRotationHistoryCruises(data?.rotation_history_cruises)}
       />

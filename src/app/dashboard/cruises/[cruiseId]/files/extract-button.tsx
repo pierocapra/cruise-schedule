@@ -49,7 +49,8 @@ export function ExtractButton({ sourceFileId, cruiseId }: ExtractButtonProps) {
 
   return (
     <div className="space-y-2">
-        <Button type="button" size="sm" onClick={handleClick} disabled={isPending || unsavedNotes}>        {isPending ? (
+        <Button type="button" size="sm" onClick={handleClick} disabled={isPending || unsavedNotes}>        
+          {isPending ? (
           <>
             <Loader2 className="animate-spin" aria-hidden="true" />
             Extracting…
