@@ -6,8 +6,6 @@ import { DeleteButton } from "./delete-button";
 import { DeleteEventsButton } from "./delete-events-button";
 import { ExtractButton } from "./extract-button";
 
-const { supabase, user } = await requireUser();
-
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -68,7 +66,7 @@ type FilesContentProps = {
 };
 
 export async function FilesContent({ cruiseId }: FilesContentProps) {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
 
   const [filesResult, namesResult] = await Promise.all([
     supabase

@@ -19,8 +19,6 @@ import { SchedulePanel } from "./schedule-panel";
 import { ScheduleTotals } from "./schedule-totals";
 import { WeekNav } from "./week-nav";
 
-const { supabase, user } = await requireUser();
-
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -40,7 +38,7 @@ type ScheduleContentProps = {
 export async function ScheduleContent({ params, searchParams }: ScheduleContentProps) {
   const { cruiseId } = await params;
   const { week } = await searchParams;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
 
   const result = await loadSchedule(supabase, cruiseId);
 
