@@ -41,3 +41,15 @@ export function inclusiveDayCount(start: string, end: string): number {
 
   return (toUtcMs(end) - toUtcMs(start)) / MS_PER_DAY + 1;
 }
+
+/**
+ * The date a number of days after (or, if negative, before) the given one.
+ * Works in UTC, where every day is exactly 24 hours long.
+ */
+export function addDays(isoDate: string, days: number): string {
+  if (!isRealIsoDate(isoDate)) {
+    throw new Error("addDays needs a real YYYY-MM-DD date");
+  }
+
+  return new Date(toUtcMs(isoDate) + days * MS_PER_DAY).toISOString().slice(0, 10);
+}

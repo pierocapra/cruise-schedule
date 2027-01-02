@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { inclusiveDayCount, isRealIsoDate } from "./dates";
+import { addDays, inclusiveDayCount, isRealIsoDate } from "./dates";
 
 describe("isRealIsoDate", () => {
   it("accepts real dates, including a leap day", () => {
@@ -54,5 +54,28 @@ describe("inclusiveDayCount", () => {
   it("throws on invalid dates instead of returning a wrong count", () => {
     expect(() => inclusiveDayCount("2026-02-30", "2026-03-05")).toThrow();
     expect(() => inclusiveDayCount("2026-03-01", "soon")).toThrow();
+  });
+});
+
+describe("addDays", () => {
+  it("moves forwards, backwards and not at all", () => {
+    expect(addDays("2026-11-15", 3)).toBe("2026-11-18");
+    expect(addDays("2026-11-15", -3)).toBe("2026-11-12");
+    expect(addDays("2026-11-15", 0)).toBe("2026-11-15");
+  });
+
+  it("crosses month ends, year ends and leap days", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+  });
+
+  it("is not thrown off by a daylight-saving change", () => {
+    // UK clocks go back on 2026-10-25.
+    expect(addDays("2026-10-24", 2)).toBe("2026-10-26");
+  });
+
+  it("throws on an invalid date", () => {
+    expect(() => addDays("2026-02-30", 1)).toThrow();
   });
 });
