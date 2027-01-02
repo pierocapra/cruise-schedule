@@ -19,6 +19,8 @@ import { SchedulePanel } from "./schedule-panel";
 import { ScheduleTotals } from "./schedule-totals";
 import { WeekNav } from "./week-nav";
 
+const { supabase, user } = await requireUser();
+
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -98,6 +100,7 @@ export async function ScheduleContent({ params, searchParams }: ScheduleContentP
         initialNotes={cruise.scheduling_notes}
         hasDrafts={overview.totals.draft > 0}
         startOpen={nobodyAssigned}
+        isDemo={user.isDemo}
       />
 
       {overview.eventsOutsideDates > 0 && (

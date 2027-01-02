@@ -6,6 +6,8 @@ import { DeleteButton } from "./delete-button";
 import { DeleteEventsButton } from "./delete-events-button";
 import { ExtractButton } from "./extract-button";
 
+const { supabase, user } = await requireUser();
+
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -137,7 +139,11 @@ export async function FilesContent({ cruiseId }: FilesContentProps) {
 
               <div className="flex max-w-64 shrink-0 flex-col items-end gap-2 text-right">
                 {status.kind === "ready" && (
-                  <ExtractButton sourceFileId={file.id} cruiseId={cruiseId} />
+                  <ExtractButton
+                    sourceFileId={file.id}
+                    cruiseId={cruiseId}
+                    isDemo={user.isDemo}
+                  />
                 )}
                 {status.kind === "extracted" ? (
                   <DeleteEventsButton sourceFileId={file.id} cruiseId={cruiseId} />

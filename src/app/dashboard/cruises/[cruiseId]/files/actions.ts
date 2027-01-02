@@ -21,6 +21,7 @@ import {
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 
 import { AI_NOT_AVAILABLE, isAiAllowed } from "@/lib/ai-access";
+import { extractDemoEvents } from "./extract-demo";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -131,7 +132,7 @@ export async function createTextSource(input: {
   if (userData.user.is_anonymous) {
     return { ok: false, message: "You can't add your own schedules in the demo." };
   }
-  
+
   const prepared = preparePastedText(input?.text, input?.title);
   if (!prepared.ok) {
     return prepared;
@@ -367,6 +368,11 @@ export async function extractSourceEvents(
       ok: false,
       message: "Your session has expired. Please sign in again.",
     };
+  }
+
+  // Demo visitors get a saved answer, never live AI.
+  if (userData.user.is_anonymous) {
+    return extractDemoEvents(supabase, sourceFileId, cruiseId);
   }
 
   if (!isAiAllowed(userData.user.email)) {

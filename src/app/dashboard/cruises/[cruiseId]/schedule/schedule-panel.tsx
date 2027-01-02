@@ -14,12 +14,20 @@ type SchedulePanelProps = {
   hasDrafts: boolean;
   /** Open on arrival: nobody is assigned yet, so drafting is the next step. */
   startOpen: boolean;
+  /** Demo visitors get a saved draft: say so above the button. */
+  isDemo: boolean;
 };
 
 // Holds the one piece of shared state: unsaved notes block drafting,
 // because the AI only reads saved notes. Collapsing only hides the content,
 // so unsaved notes survive it.
-export function SchedulePanel({ cruiseId, initialNotes, hasDrafts, startOpen }: SchedulePanelProps) {
+export function SchedulePanel({
+  cruiseId,
+  initialNotes,
+  hasDrafts,
+  startOpen,
+  isDemo,
+}: SchedulePanelProps) {  
   const [notesDirty, setNotesDirty] = useState(false);
   // Our own state, not the prop: a re-render after drafting must not
   // snap the panel shut while the result message is showing.
@@ -64,6 +72,12 @@ export function SchedulePanel({ cruiseId, initialNotes, hasDrafts, startOpen }: 
             above and who did which duties on recent cruises. Everything it suggests stays a
             draft until you accept it, and accepted work is never changed by a new draft.
           </p>
+          {isDemo && (
+            <p className="max-w-prose text-sm font-medium">
+              In the demo this is a saved answer, not live AI, so your guidelines and notes
+              don&apos;t change it.
+            </p>
+          )}
           <DraftButton
             cruiseId={cruiseId}
             hasDrafts={hasDrafts}

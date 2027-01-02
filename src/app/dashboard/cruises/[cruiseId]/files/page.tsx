@@ -23,7 +23,9 @@ async function FilesPageBody({ params }: FilesPageProps) {
         user.isDemo ? (
           <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
             Here you would upload the ship&apos;s schedule or paste its text. In the demo, two
-            schedules are already added for you.
+            schedules are already added for you. Press Extract with AI on &quot;Late
+            changes&quot;: it returns an answer saved earlier, so your extraction notes
+            don&apos;t change it.
           </p>
         ) : (
           <>

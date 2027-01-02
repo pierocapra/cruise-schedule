@@ -23,6 +23,7 @@ import { listDays } from "@/lib/scheduling/schedule-overview";
 import { prepareSchedulingNotes } from "@/lib/scheduling/scheduling-notes";
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 
+import { draftDemoSchedule } from "./draft-demo";
 import { loadSchedule } from "./load-schedule";
 
 import { AI_NOT_AVAILABLE, isAiAllowed } from "@/lib/ai-access";
@@ -77,6 +78,11 @@ export async function draftSchedule(cruiseId: string): Promise<DraftScheduleResu
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) {
     return { ok: false, message: "Your session has expired. Please sign in again." };
+  }
+
+  // Demo visitors get a saved answer, never live AI.
+  if (userData.user.is_anonymous) {
+    return draftDemoSchedule(supabase, cruiseId);
   }
 
   if (!isAiAllowed(userData.user.email)) {
