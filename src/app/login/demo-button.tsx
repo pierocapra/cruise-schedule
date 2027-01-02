@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
@@ -12,6 +12,13 @@ export function DemoButton() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Next.js keeps this page alive, state included, after moving to Home.
+  // Effects are cleaned up when it is hidden, so reset the button then:
+  // otherwise "Leave demo" comes back to one still saying "Preparing…".
+  useEffect(() => {
+    return () => setLoading(false);
+  }, []);
 
   async function startDemo() {
     setLoading(true);
