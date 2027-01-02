@@ -8,6 +8,14 @@ const PROVIDER_LABELS: Record<string, string> = {
 export async function AccountSection() {
   const { supabase, user } = await requireUser();
 
+  if (user.isDemo) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        You&apos;re using the demo, without an account.
+      </p>
+    );
+  }
+
   // requireUser() only exposes id and email (from the token's claims), so ask
   // the auth server for the profile details. Failure is not fatal: the email
   // alone is still shown.

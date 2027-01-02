@@ -127,6 +127,11 @@ export async function createTextSource(input: {
     };
   }
 
+  // The page hides the form in the demo; this is the real block.
+  if (userData.user.is_anonymous) {
+    return { ok: false, message: "You can't add your own schedules in the demo." };
+  }
+  
   const prepared = preparePastedText(input?.text, input?.title);
   if (!prepared.ok) {
     return prepared;

@@ -17,6 +17,8 @@ export async function requireUser() {
     user: {
       id: data.claims.sub,
       email: data.claims.email,
+      /** A "Try the demo" visitor: signed in anonymously, with no email. */
+      isDemo: data.claims.is_anonymous === true,
     },
   };
 }

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { DashboardNav } from "./dashboard-nav";
+import { DemoBar } from "./demo-bar";
 import { UserMenu } from "./user-menu";
 
 export default function DashboardLayout({
@@ -20,6 +21,9 @@ export default function DashboardLayout({
           </Suspense>
         </div>
       </header>
+      <Suspense fallback={null}>
+        <DemoBar />
+      </Suspense>
       {children}
     </>
   );

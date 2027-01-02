@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { FormListLayout } from "@/components/form-list-layout";
+import { requireUser } from "@/lib/auth";
 
 import { FilesContent } from "./files-content";
 import { PasteForm } from "./paste-form";
@@ -14,14 +15,22 @@ type FilesPageProps = {
 
 async function FilesPageBody({ params }: FilesPageProps) {
   const { cruiseId } = await params;
+  const { user } = await requireUser();
 
   return (
     <FormListLayout
       form={
-        <>
-          <UploadForm cruiseId={cruiseId} />
-          <PasteForm cruiseId={cruiseId} />
-        </>
+        user.isDemo ? (
+          <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+            Here you would upload the ship&apos;s schedule or paste its text. In the demo, two
+            schedules are already added for you.
+          </p>
+        ) : (
+          <>
+            <UploadForm cruiseId={cruiseId} />
+            <PasteForm cruiseId={cruiseId} />
+          </>
+        )
       }
       list={
         <Suspense fallback={<p className="text-muted-foreground">Loading files…</p>}>

@@ -8,11 +8,11 @@ export async function UserMenu() {
   return (
     <div className="flex items-center gap-3">
       <span className="hidden text-sm text-muted-foreground sm:inline">
-        {user.email}
+        {user.isDemo ? "Demo" : user.email}
       </span>
       <form action={signOut}>
         <Button type="submit" variant="outline" size="sm">
-          Sign out
+          {user.isDemo ? "Leave demo" : "Sign out"}
         </Button>
       </form>
     </div>

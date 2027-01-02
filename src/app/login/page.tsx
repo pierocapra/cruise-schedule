@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 
+import { DemoButton } from "./demo-button";
 import { GoogleButton } from "./google-button";
 import { ScheduleGraphic } from "./schedule-graphic";
 
@@ -44,6 +45,7 @@ async function LoginContent({
         </p>
       )}
       <GoogleButton />
+      <DemoButton />
     </>
   );
 }
@@ -70,15 +72,20 @@ export default function LoginPage({
             <div className="mx-auto max-w-xs space-y-3 text-center">
               <Suspense
                 fallback={
-                  <Button disabled className="h-11 w-full text-base">
-                    Continue with Google
-                  </Button>
+                  <>
+                    <Button disabled className="h-11 w-full text-base">
+                      Continue with Google
+                    </Button>
+                    <Button disabled variant="outline" className="h-11 w-full text-base">
+                      Try the demo
+                    </Button>
+                  </>
                 }
               >
                 <LoginContent searchParams={searchParams} />
               </Suspense>
               <p className="text-sm text-muted-foreground">
-                New here? This creates your account too.
+                The demo needs no account. Google creates one if you&apos;re new.
               </p>
             </div>
           </div>
