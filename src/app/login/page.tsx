@@ -85,7 +85,8 @@ export default function LoginPage({
                 <LoginContent searchParams={searchParams} />
               </Suspense>
               <p className="text-sm text-muted-foreground">
-                The demo needs no account. Google creates one if you&apos;re new.
+                Just looking? The demo opens a made-up cruise, no sign-up needed. To use your
+                own schedules, continue with your Google account.
               </p>
             </div>
           </div>
